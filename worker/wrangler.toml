@@ -3,3 +3,8 @@
 name = "lr-drive"
 main = "drive-proxy.js"
 compatibility_date = "2026-11-01"
+
+# PDF 를 Drive 대신 바로 주려고 복사해 두는 비공개 R2 버킷 (Cloudflare 대시보드 → R2 에서 같은 이름으로 만듦)
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "lr-files"

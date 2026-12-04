@@ -165,3 +165,67 @@ test('다른 사이트 요청·설정 없는 서버는 거절, preflight 는 허
   assert.equal(pre.status, 204);
   assert.match(pre.headers.get('Access-Control-Allow-Headers'), /Authorization/);
 });
+
+/** R2 버킷을 흉내 냅니다 (Range 는 bytes=a-b 만). */
+function fakeR2() {
+  const store = new Map();
+  const meta = (key) => {
+    const { bytes, contentType } = store.get(key);
+    return {
+      size: bytes.length,
+      httpEtag: '"e1"',
+      writeHttpMetadata: (h) => h.set('Content-Type', contentType),
+    };
+  };
+  return {
+    store,
+    async head(key) {
+      return store.has(key) ? meta(key) : null;
+    },
+    async get(key, { range } = {}) {
+      if (!store.has(key)) return null;
+      const m = range?.get?.('Range')?.match(/bytes=(\d+)-(\d+)/);
+      const offset = m ? Number(m[1]) : 0;
+      const length = m ? Number(m[2]) - offset + 1 : store.get(key).bytes.length;
+      return { ...meta(key), range: m ? { offset, length } : undefined, body: new Blob([store.get(key).bytes.slice(offset, offset + length)]).stream() };
+    },
+    async put(key, stream, opts) {
+      store.set(key, { bytes: new Uint8Array(await new Response(stream).arrayBuffer()), contentType: opts?.httpMetadata?.contentType });
+    },
+  };
+}
+
+test('R2: 처음엔 Drive 에서 받으며 복사, 다음부터는 Drive 없이 R2 에서 (Range 포함)', async () => {
+  resetAllowCache();
+  const calls = [];
+  const f = async (url, init) => {
+    if (String(url).startsWith('https://drive.usercontent.google.com/')) {
+      calls.push(String(url));
+      return new Response('%PDF-1.4 hello', { headers: { 'Content-Type': 'application/pdf', 'Content-Length': '14' } });
+    }
+    return fakeFetch()(url, init);
+  };
+  const FILES = fakeR2();
+  const env = { ...ENV, FILES };
+  const pending = [];
+  const ctx = { waitUntil: (p) => pending.push(p) };
+  const { token } = await (await login(f)).json();
+  const url = `https://w.example/file/${PDF_ID}?s=${token}`;
+
+  const first = await handleRequest(new Request(url, { headers: { Origin: SITE } }), env, f, ctx);
+  assert.equal(await first.text(), '%PDF-1.4 hello');
+  await Promise.all(pending);
+  assert.equal(new TextDecoder().decode(FILES.store.get(`drive/${PDF_ID}`).bytes), '%PDF-1.4 hello');
+  assert.equal(calls.length, 1);
+
+  const full = await handleRequest(new Request(url, { headers: { Origin: SITE } }), env, f, ctx);
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get('Content-Type'), 'application/pdf');
+  assert.equal(await full.text(), '%PDF-1.4 hello');
+
+  const part = await handleRequest(new Request(url, { headers: { Origin: SITE, Range: 'bytes=0-3' } }), env, f, ctx);
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get('Content-Range'), 'bytes 0-3/14');
+  assert.equal(await part.text(), '%PDF');
+  assert.equal(calls.length, 1, 'R2 에 있으면 Drive 에 다시 가지 않음');
+});

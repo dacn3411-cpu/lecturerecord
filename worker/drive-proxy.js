@@ -9,6 +9,7 @@
  *    GET /calendar-url (로그인 필요) → 구독 주소 알려 주기
  * 4. Drive 중계: GET /file/<Drive id>?s=<토큰> (로그인 필요) → Drive 공개 파일을 받아 흘려보냄 (Range 지원)
  *    Drive 는 다른 사이트의 브라우저 요청을 막지만 서버 요청은 막지 않습니다. 앱 목록에 있는 id만 중계합니다.
+ *    R2 버킷(FILES, wrangler.toml)에 있으면 R2 에서 바로 주고, 없으면 Drive 에서 통째로 받을 때 R2 에도 복사해 둡니다.
  *
  * 비밀값 (Cloudflare 대시보드 → lr-drive → Settings → Variables and Secrets 에서 'Secret' 으로 등록, 저장소에 넣지 않음)
  * - GITHUB_TOKEN: 비공개 데이터 저장소 Contents 읽기 권한이 있는 GitHub 토큰
@@ -167,8 +168,9 @@ function configured(env) {
  * @param {Request} request
  * @param {{ GITHUB_TOKEN?: string, SITE_PASSWORD?: string }} env
  * @param {typeof fetch} [fetchImpl] - 테스트용 fetch.
+ * @param {{ waitUntil(p: Promise<unknown>): void }} [ctx] - R2 복사를 응답 뒤에도 이어 가기 위한 Worker ctx.
  */
-export async function handleRequest(request, env = {}, fetchImpl = globalThis.fetch) {
+export async function handleRequest(request, env = {}, fetchImpl = globalThis.fetch, ctx = null) {
   const origin = request.headers.get('Origin') || '';
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') {
@@ -248,6 +250,15 @@ export async function handleRequest(request, env = {}, fetchImpl = globalThis.fe
   if (!(await isAllowedId(env, id, fetchImpl))) {
     return textResponse(403, '이 앱 자료 목록에 없는 파일입니다.', origin);
   }
+  const key = `drive/${id}`;
+  if (env.FILES) {
+    try {
+      const obj = request.method === 'HEAD' ? await env.FILES.head(key) : await env.FILES.get(key, { range: request.headers });
+      if (obj) return r2Response(obj, request, origin);
+    } catch {
+      // R2 가 안 되면 Drive 로 계속
+    }
+  }
   const upstreamHeaders = new Headers();
   const range = request.headers.get('Range');
   if (range) upstreamHeaders.set('Range', range);
@@ -261,11 +272,40 @@ export async function handleRequest(request, env = {}, fetchImpl = globalThis.fe
     if (value) headers.set(name, value);
   }
   headers.set('Cache-Control', 'private, max-age=3600');
-  return new Response(upstream.body, { status: upstream.status, headers });
+  let body = upstream.body;
+  const len = Number(upstream.headers.get('content-length'));
+  const type = upstream.headers.get('content-type') || 'application/octet-stream';
+  // 통째로 받은 파일만 R2 에 복사 (Drive 의 확인 화면 HTML 은 제외)
+  if (env.FILES && ctx && body && request.method === 'GET' && upstream.status === 200 && len > 0 && !type.startsWith('text/html')) {
+    const [toClient, toR2] = body.tee();
+    body = toClient;
+    const sized = typeof FixedLengthStream === 'function' ? toR2.pipeThrough(new FixedLengthStream(len)) : toR2;
+    ctx.waitUntil(env.FILES.put(key, sized, { httpMetadata: { contentType: type } }).catch(() => {}));
+  }
+  return new Response(body, { status: upstream.status, headers });
+}
+
+/** R2 객체를 Range 까지 맞춰 돌려줍니다. */
+function r2Response(obj, request, origin) {
+  const headers = corsHeaders(origin);
+  obj.writeHttpMetadata(headers);
+  headers.set('ETag', obj.httpEtag);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Cache-Control', 'private, max-age=3600');
+  const r = request.method === 'GET' && request.headers.has('Range') ? obj.range : null;
+  if (!r) {
+    headers.set('Content-Length', String(obj.size));
+    return new Response(obj.body || null, { status: 200, headers });
+  }
+  const offset = r.offset ?? obj.size - r.suffix;
+  const length = r.length ?? obj.size - offset;
+  headers.set('Content-Length', String(length));
+  headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${obj.size}`);
+  return new Response(obj.body, { status: 206, headers });
 }
 
 export default {
-  fetch(request, env) {
-    return handleRequest(request, env);
+  fetch(request, env, ctx) {
+    return handleRequest(request, env, globalThis.fetch, ctx);
   },
 };
