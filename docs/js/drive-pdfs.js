@@ -192,7 +192,7 @@ export function driveDownloadUrl(fileId, apiKey = getDriveApiKey(), proxy = driv
 /** Drive 가 브라우저 요청을 막았을 때의 오류. code 가 'DRIVE_KEY_NEEDED' 면 화면에서 키 입력 버튼을 보여 줍니다. */
 export function driveBlockedError() {
   if (driveProxyUrl) {
-    const err = new Error('Drive 중계 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요.');
+    const err = new Error('강의자료 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요.');
     err.code = 'DRIVE_NETWORK';
     return err;
   }
@@ -212,6 +212,15 @@ function driveHttpError(status, what) {
     const err = new Error('Drive API 키가 올바르지 않거나 Google Cloud에서 Drive API가 꺼져 있어요. 키를 확인해 주세요.');
     err.code = 'DRIVE_KEY_INVALID';
     return err;
+  }
+  if (driveProxyUrl) {
+    return new Error(
+      status === 401
+        ? '로그인이 만료됐어요. 페이지를 새로고침해 비밀번호를 다시 넣어 주세요.'
+        : status === 403 || status === 404
+          ? `이 ${what}을(를) 찾지 못했습니다. 강의자료 목록이 바뀌었을 수 있어요. 잠시 뒤 다시 시도해 주세요.`
+          : `${what}을(를) 받지 못했습니다 (HTTP ${status}). 잠시 뒤 다시 시도해 주세요.`
+    );
   }
   return new Error(
     status === 403 || status === 404
@@ -337,7 +346,7 @@ export async function fetchDrivePdf(fileOrId, fetchImpl = globalThis.fetch) {
   }
   const buffer = await resp.arrayBuffer();
   if (!isPdfBytes(buffer)) {
-    throw new Error('Drive가 PDF 대신 다른 화면을 보냈습니다. 파일 공유 설정을 확인해 주세요.');
+    throw new Error('PDF 대신 다른 내용이 왔습니다. 잠시 뒤 다시 시도해 주세요.');
   }
   return buffer;
 }
@@ -383,13 +392,13 @@ export async function driveRangeSource(file, { fetchImpl = globalThis.fetch, onE
     }
     if (resp.status !== 206) {
       if (!resp.ok) throw driveHttpError(resp.status, '책 PDF');
-      throw new Error(`Drive가 책 PDF의 일부만 보내 주지 않았습니다 (HTTP ${resp.status}).`);
+      throw new Error(`교재 PDF의 필요한 부분을 받지 못했습니다 (HTTP ${resp.status}).`);
     }
     return new Uint8Array(await resp.arrayBuffer());
   };
   const head = await requestRange(0, Math.min(1024, size));
   if (!isPdfBytes(head.buffer)) {
-    throw new Error('Drive가 PDF 대신 다른 화면을 보냈습니다. 파일 공유 설정을 확인해 주세요.');
+    throw new Error('PDF 대신 다른 내용이 왔습니다. 잠시 뒤 다시 시도해 주세요.');
   }
   return { rangeLength: size, requestRange, onError };
 }

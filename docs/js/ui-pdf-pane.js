@@ -27,9 +27,6 @@ import {
   fetchDrivePdf,
   isBookFile,
   driveRangeSource,
-  getDriveApiKey,
-  setDriveApiKey,
-  DRIVE_PROXY_URL,
 } from './drive-pdfs.js';
 
 /**
@@ -110,39 +107,9 @@ export function createPdfPaneController({
   const bookRefsBox = document.getElementById('book-refs');
   const bookRefsCount = document.getElementById('book-refs-count');
   const bookRefsList = document.getElementById('book-refs-list');
-  const driveKeyBtn = document.getElementById('drive-key-btn');
-  /** @type {(() => void) | null} 키를 넣은 뒤 다시 시도할 작업 */
-  let retryAfterKey = null;
-
-  /** Drive 오류 표시. 키가 필요하거나 틀린 경우 바로 키를 넣는 버튼을 함께 보여 줍니다. */
-  function showDriveError(err, retry) {
-    const needsKey = err?.code === 'DRIVE_KEY_NEEDED' || err?.code === 'DRIVE_KEY_INVALID';
-    if (!needsKey) {
-      showError(err?.message || 'Drive에서 파일을 열지 못했습니다.');
-      return;
-    }
-    retryAfterKey = retry || null;
-    errorBanner.innerHTML = `${escapeHtml(err.message)} <button type="button" class="btn btn-secondary btn-sm" data-drive-key>🔑 Drive API 키 넣기</button>`;
-    errorBanner.hidden = false;
-  }
-
-  function promptDriveKey() {
-    const current = getDriveApiKey();
-    const input = window.prompt(
-      'Google Drive API 키를 붙여 넣으세요 (AIza로 시작).\n이 기기 브라우저에만 저장되고 GitHub에는 올라가지 않아요. 비우면 지웁니다.',
-      current
-    );
-    if (input === null) return;
-    const key = input.trim();
-    if (key && !/^AIza[0-9A-Za-z_-]{20,}$/.test(key)) {
-      showError('API 키 형식이 아니에요. "AIza"로 시작하는 키를 그대로 붙여 넣어 주세요.');
-      return;
-    }
-    setDriveApiKey(key);
-    clearError();
-    const retry = retryAfterKey;
-    retryAfterKey = null;
-    if (key && retry) retry();
+  /** 강의자료를 열지 못했을 때 표시. 자료는 관문 서버가 전해 주므로 따로 키를 넣을 일은 없습니다. */
+  function showDriveError(err) {
+    showError(err?.message || '강의자료를 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
   }
 
   let currentHandle = null;
@@ -289,13 +256,13 @@ export function createPdfPaneController({
   /** 교재(책)를 필요한 부분만 받아서 엽니다. */
   async function openBookFromDrive(file, page = 1) {
     clearError();
-    filenameDisplay.textContent = `Drive에서 교재 여는 중: ${file.name} (필요한 쪽만 받아요)`;
+    filenameDisplay.textContent = `교재 여는 중: ${file.name} (필요한 쪽만 받아요)`;
     filenameBar.hidden = false;
     try {
       const src = await driveRangeSource(file, { onError: (err) => showError(err?.message || '교재 일부를 받지 못했습니다.') });
       await openFromBuffer(src, file.name, null, { driveId: file.id, isBook: true, initialPage: page });
     } catch (err) {
-      showDriveError(err, () => openBookFromDrive(file, page));
+      showDriveError(err);
       if (!currentHandle) filenameBar.hidden = true;
     }
   }
@@ -468,7 +435,7 @@ export function createPdfPaneController({
       profPages.innerHTML = '';
       profList.innerHTML = file
         ? `<li class="prof-empty">교수님 설명은 <b>${escapeHtml(file.name)}</b>에 표시돼요. <button type="button" class="btn btn-secondary btn-sm" data-open-drive="${escapeHtml(file.id)}">이 자료 열기</button></li>`
-        : '<li class="prof-empty">이 강의의 교수님 설명 자료를 Drive 목록에서 찾지 못했어요.</li>';
+        : '<li class="prof-empty">이 강의의 교수님 설명 자료를 강의자료 목록에서 찾지 못했어요.</li>';
       return;
     }
     const examSet = examOnly ? new Set(currentExamPages()) : null;
@@ -732,7 +699,7 @@ export function createPdfPaneController({
   function renderDriveOptions() {
     if (!driveSelect) return;
     if (!driveFiles.length) {
-      driveSelect.innerHTML = '<option value="">Drive 강의자료 없음</option>';
+      driveSelect.innerHTML = '<option value="">강의자료 없음</option>';
       driveSelect.disabled = true;
       return;
     }
@@ -750,7 +717,7 @@ export function createPdfPaneController({
           (isBookFile(r.file) ? ' · 교재' : '')
       )}</option>`;
     driveSelect.innerHTML =
-      `<option value="">Drive 강의자료 (${driveFiles.length})</option>` +
+      `<option value="">강의자료 (${driveFiles.length})</option>` +
       groups
         .map(([key, label]) => {
           const items = ranked.filter((r) => r.match === key);
@@ -777,12 +744,12 @@ export function createPdfPaneController({
           return;
         }
       }
-      filenameDisplay.textContent = `Drive에서 받는 중: ${file.name}`;
+      filenameDisplay.textContent = `강의자료 받는 중: ${file.name}`;
       filenameBar.hidden = false;
       const buffer = await fetchDrivePdf(file);
       await openFromBuffer(buffer, file.name, null, { driveId: file.id });
     } catch (err) {
-      showDriveError(err, () => openFromDrive(file));
+      showDriveError(err);
       if (!currentHandle) filenameBar.hidden = true;
     }
   }
@@ -988,13 +955,6 @@ export function createPdfPaneController({
       }
     });
 
-    // 중계 서버가 있으면 키가 필요 없어 버튼을 숨깁니다
-    if (driveKeyBtn && DRIVE_PROXY_URL) driveKeyBtn.hidden = true;
-    driveKeyBtn?.addEventListener('click', promptDriveKey);
-    errorBanner.addEventListener('click', (e) => {
-      if (e.target.closest('[data-drive-key]')) promptDriveKey();
-    });
-
     bookReturnBtn?.addEventListener('click', async () => {
       const back = bookReturn;
       bookReturn = null;
@@ -1006,12 +966,11 @@ export function createPdfPaneController({
       if (hl) focusPoint(hl.getAttribute('data-point'));
     });
 
-    // 브라우저가 Drive 녹음을 바로 재생하지 못하면 Drive 재생 화면으로 넘어가는 링크를 보여줍니다
+    // 녹음을 재생하지 못하면 다시 누르도록 안내합니다 (녹음은 관문 서버가 전해 줍니다)
     audioEl?.addEventListener('error', () => {
-      const driveId = audioLabel?.dataset.driveId;
-      if (!driveId) return;
+      if (!audioLabel?.dataset.driveId) return;
       const ts = audioLabel.dataset.ts || '';
-      audioLabel.innerHTML = `<a href="https://drive.google.com/file/d/${encodeURIComponent(driveId)}/view" target="_blank" rel="noopener">Drive에서 듣기${ts ? ` (${escapeHtml(ts)}로 이동)` : ''}</a>`;
+      audioLabel.textContent = `녹음을 재생하지 못했어요${ts ? ` (${ts})` : ''}. 잠시 뒤 다시 눌러 주세요.`;
     });
 
     audioClose?.addEventListener('click', () => {

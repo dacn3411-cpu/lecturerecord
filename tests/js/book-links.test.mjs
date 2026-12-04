@@ -70,7 +70,7 @@ test('driveRangeSource: 처음 1KB로 확인한 뒤 요청한 구간만 받기',
 test('driveRangeSource: 부분 받기를 지원하지 않거나 PDF가 아니면 오류', async () => {
   const pdf = new Uint8Array(2000);
   pdf.set([0x25, 0x50, 0x44, 0x46], 0);
-  await assert.rejects(driveRangeSource({ id: 'B', size: 2000 }, { fetchImpl: rangeFetch(pdf, 200).impl }), /일부만/);
+  await assert.rejects(driveRangeSource({ id: 'B', size: 2000 }, { fetchImpl: rangeFetch(pdf, 200).impl }), /필요한 부분/);
   await assert.rejects(driveRangeSource({ id: 'B', size: 2000 }, { fetchImpl: rangeFetch(new Uint8Array(2000)).impl }), /PDF 대신/);
   await assert.rejects(driveRangeSource({ id: 'B' }, { fetchImpl: rangeFetch(pdf).impl }), /크기 정보/);
 });
