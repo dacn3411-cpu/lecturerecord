@@ -63,10 +63,10 @@
 
     <!-- PRIMARY NAVIGATION -->
     <nav class="nav-primary" role="tablist">
-      <button id="primary-lectures-btn" class="primary-tab-btn" role="tab" onclick="switchPrimary('lectures')">
+      <button id="primary-lectures-btn" class="primary-tab-btn active" role="tab" onclick="switchPrimary('lectures')">
         <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>대학강의
       </button>
-      <button id="primary-tasks-btn" class="primary-tab-btn active" role="tab" onclick="switchPrimary('tasks')">
+      <button id="primary-tasks-btn" class="primary-tab-btn" role="tab" onclick="switchPrimary('tasks')">
         <svg class="ic" aria-hidden="true"><use href="#i-circle-check-big"/></svg>태스크보드
       </button>
       <!-- 연동·설정 탭은 숨김(필요하면 hidden 제거). 토큰 입력 등 내부 흐름에서는 계속 열릴 수 있음 -->
@@ -78,7 +78,7 @@
     <!-- ======================================================================
          SECTION 1: 대학강의 (UNIVERSITY LECTURES)
          ====================================================================== -->
-    <div id="section-lectures" class="primary-section">
+    <div id="section-lectures" class="primary-section active">
       <nav class="nav-sub" role="tablist">
         <button id="subtab-lectures-browse-btn" class="tab-btn active" role="tab" onclick="switchSub('lectures','browse')">
           <svg class="ic" aria-hidden="true"><use href="#i-headphones"/></svg>강의 보기
@@ -236,7 +236,7 @@
     <!-- ======================================================================
          SECTION 2: 태스크보드 (TASK BOARD)
          ====================================================================== -->
-    <div id="section-tasks" class="primary-section active">
+    <div id="section-tasks" class="primary-section">
       <nav class="nav-sub" role="tablist">
         <button id="subtab-tasks-calendar-btn" class="tab-btn active" role="tab" onclick="switchSub('tasks','calendar')">
           <svg class="ic" aria-hidden="true"><use href="#i-calendar-days"/></svg>할 일 달력
