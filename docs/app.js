@@ -1636,7 +1636,9 @@ function renderLectureDateList(course) {
   list.innerHTML = groups
     .map((g) => {
       const titleText =
-        g.items.length === 1 ? g.items[0].lecture_title : `${g.items[0].lecture_title} 외 ${g.items.length - 1}건`;
+        g.items.length === 1
+          ? lectureOverview(g.items[0].lecture_title, g.items[0].course_name)
+          : `${lectureOverview(g.items[0].lecture_title, g.items[0].course_name)} 외 ${g.items.length - 1}건`;
       return `
     <button type="button" class="lecture-date-item" data-lecture-ids="${escapeHtml(g.items.map((l) => l.id).join(','))}">
       <span class="lecture-date-pill">${escapeHtml(g.date)}</span>
@@ -1666,7 +1668,7 @@ function renderLectureDetail(lectureIds) {
 
   const titleHtml =
     lecs.length === 1
-      ? `<h3 class="lecture-detail-title">${escapeHtml(lecs[0].lecture_title)}</h3>`
+      ? `<h3 class="lecture-detail-title">${escapeHtml(lectureOverview(lecs[0].lecture_title, lecs[0].course_name))}</h3>`
       : `<h3 class="lecture-detail-title">이 날짜의 강의 ${lecs.length}건</h3>`;
 
   header.innerHTML = `
@@ -1806,7 +1808,7 @@ function wrapLectureBlock(lec, index, total, innerHtml) {
     <section class="lecture-block" aria-labelledby="${headId}">
       <header class="lecture-block-head">
         <span class="lecture-block-num" aria-hidden="true">${index + 1}</span>
-        <h3 class="lecture-block-title" id="${headId}">${escapeHtml(lec.lecture_title || '')}</h3>
+        <h3 class="lecture-block-title" id="${headId}">${escapeHtml(lectureOverview(lec.lecture_title, lec.course_name))}</h3>
         <span class="lecture-block-count">${index + 1} / ${total}</span>
       </header>
       <div class="lecture-block-body">${innerHtml}</div>
@@ -1848,7 +1850,7 @@ function renderLectureDetailContent(lecs) {
 
 function renderLectureOverviewHtml(lec, showTitle) {
   return `
-    ${showTitle ? `<h4 class="lecture-sub-title">${escapeHtml(lec.lecture_title)}</h4>` : ''}
+    ${showTitle ? `<h4 class="lecture-sub-title">${escapeHtml(lectureOverview(lec.lecture_title, lec.course_name))}</h4>` : ''}
     <div class="lecture-summary">${escapeHtml(lec.summary_3lines || '')}</div>
     <section class="full-notes-box is-loading" data-full-notes-id="${escapeHtml(lec.id || '')}">
       <div class="full-notes-head"><strong>강의 전체 정리</strong><span class="full-notes-meta">불러오는 중…</span></div>
@@ -2188,7 +2190,7 @@ function renderSimpleMarkdown(md, idPrefix = 'md') {
 }
 
 async function renderLectureTranscriptView(lec, box, showTitle) {
-  const titleHtml = showTitle ? `<h4 class="lecture-sub-title">${escapeHtml(lec.lecture_title)}</h4>` : '';
+  const titleHtml = showTitle ? `<h4 class="lecture-sub-title">${escapeHtml(lectureOverview(lec.lecture_title, lec.course_name))}</h4>` : '';
   const isStillRelevant = () =>
     (lectureBrowserState.lectureIds || []).includes(lec.id) && lectureBrowserState.view === 'transcript';
 
@@ -2235,7 +2237,7 @@ function guessAudioPaths(lec) {
 }
 
 function renderLectureAudioHtml(lec, index, showTitle) {
-  const titleHtml = showTitle ? `<h4 class="lecture-sub-title">${escapeHtml(lec.lecture_title)}</h4>` : '';
+  const titleHtml = showTitle ? `<h4 class="lecture-sub-title">${escapeHtml(lectureOverview(lec.lecture_title, lec.course_name))}</h4>` : '';
   if (guessAudioPaths(lec).length === 0) {
     return `${titleHtml}<div class="empty-hint">연결된 녹음 파일 정보가 없습니다.</div>`;
   }

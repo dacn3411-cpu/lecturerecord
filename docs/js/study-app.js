@@ -4,6 +4,7 @@
  * mobile pane switching, theme persistence, and keyboard shortcuts.
  */
 
+import './lecture-title.js';
 import { loadLecturesIndex } from './data-loader.js';
 import { loadDrivePdfIndex, pickLectureForPdf, pickStartLecture } from './drive-pdfs.js';
 import { createStudyStore } from './study-store.js';
@@ -211,7 +212,7 @@ async function bootstrap() {
               <span class="lecture-item-course">${escapeHtml(lec.course_name || '기타')}</span>
               ${badge}
             </div>
-            <div class="lecture-item-title">${escapeHtml(lec.lecture_title || lec.id)}</div>
+            <div class="lecture-item-title">${escapeHtml(lectureOverview(lec.lecture_title, lec.course_name) || lec.id)}</div>
             <div class="lecture-item-date">${escapeHtml(lec.recorded_date || '')}</div>
           </button>
         `;
@@ -224,7 +225,7 @@ async function bootstrap() {
     if (!found) return;
     activeLecture = found;
     activeCourseEl.textContent = found.course_name || '기타';
-    activeTitleEl.textContent = found.lecture_title || found.id;
+    activeTitleEl.textContent = lectureOverview(found.lecture_title, found.course_name) || found.id;
     activeTitleEl.title = found.lecture_title || '';
     try {
       localStorage.setItem(LAST_LECTURE_KEY, found.id);
