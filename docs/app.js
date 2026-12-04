@@ -1524,6 +1524,10 @@ function setupLectureBrowserDelegation() {
     const card = e.target.closest('.lecture-course-card[data-course]');
     if (card) selectLectureCourse(card.dataset.course);
   });
+  document.getElementById('lecture-course-switch')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('.course-chip[data-course]');
+    if (chip) selectLectureCourse(chip.dataset.course);
+  });
   document.getElementById('lecture-date-list')?.addEventListener('click', (e) => {
     const item = e.target.closest('.lecture-date-item[data-lecture-ids]');
     if (item) selectLectureDateGroup(item.dataset.lectureIds.split(','));
@@ -1576,7 +1580,22 @@ function setBreadcrumbStep(step) {
   document.getElementById('crumb-detail')?.classList.toggle('active', step === 3);
 }
 
+/** 날짜·강의 화면 위 강좌 버튼 줄 (강좌 고르기 화면에서는 숨김). */
+function renderLectureCourseSwitch(show) {
+  const box = document.getElementById('lecture-course-switch');
+  if (!box) return;
+  box.style.display = show ? '' : 'none';
+  if (!show) return;
+  box.innerHTML = getLectureCourseSummaries()
+    .map((c) => {
+      const on = c.course === lectureBrowserState.course;
+      return `<button type="button" class="course-chip${on ? ' selected' : ''}" aria-pressed="${on}" data-course="${escapeHtml(c.course)}">${escapeHtml(c.course)}</button>`;
+    })
+    .join('');
+}
+
 function showLectureCourseStep() {
+  renderLectureCourseSwitch(false);
   document.getElementById('lecture-course-step').style.display = '';
   document.getElementById('lecture-date-step').style.display = 'none';
   document.getElementById('lecture-detail-step').style.display = 'none';
@@ -1584,6 +1603,7 @@ function showLectureCourseStep() {
 }
 
 function showLectureDateStep() {
+  renderLectureCourseSwitch(true);
   document.getElementById('lecture-course-step').style.display = 'none';
   document.getElementById('lecture-date-step').style.display = '';
   document.getElementById('lecture-detail-step').style.display = 'none';
@@ -1591,6 +1611,7 @@ function showLectureDateStep() {
 }
 
 function showLectureDetailStep() {
+  renderLectureCourseSwitch(true);
   document.getElementById('lecture-course-step').style.display = 'none';
   document.getElementById('lecture-date-step').style.display = 'none';
   document.getElementById('lecture-detail-step').style.display = '';
