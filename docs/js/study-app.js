@@ -12,6 +12,7 @@ import { extractSearchTerms, matchPdfPagesToSegments } from './matcher.js';
 import { createPdfPaneController } from './ui-pdf-pane.js';
 import { createStudyPaneController } from './ui-study-pane.js';
 import { createFlashcardController } from './ui-flashcard.js';
+import { deleteConfirmText, deleteLecture, deleteResultMessage, sendPendingDeletes } from './lecture-delete.js';
 
 const THEME_KEY = 'lr_study_theme';
 const LAST_LECTURE_KEY = 'lr.lastLecture';
@@ -73,6 +74,8 @@ async function bootstrap() {
   const activeTitleEl = document.getElementById('active-lecture-title');
   const activeCourseEl = document.getElementById('active-course-badge');
   const openFlashcardBtn = document.getElementById('open-flashcard-btn');
+  const deleteLectureBtn = document.getElementById('delete-lecture-btn');
+  const toastEl = document.getElementById('study-toast');
   const themeToggleBtn = document.getElementById('theme-toggle-btn');
   const splitContainer = document.querySelector('.workspace-split');
   const splitResizer = document.getElementById('split-resizer');
@@ -162,12 +165,15 @@ async function bootstrap() {
   }
 
   function populateCourses(lectures) {
+    const previous = courseFilter.value;
     const courses = Array.from(
       new Set(lectures.map((l) => (l.course_name || '').trim()).filter(Boolean))
     ).sort((a, b) => a.localeCompare(b, 'ko'));
     courseFilter.innerHTML = ['<option value="">전체</option>']
       .concat(courses.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`))
       .join('');
+    // 강의를 지운 뒤 다시 채울 때 고르던 과목은 그대로 둡니다 (그 과목 강의가 남아 있으면)
+    if (previous && courses.includes(previous)) courseFilter.value = previous;
   }
 
   function getFilteredLectures() {
@@ -232,10 +238,45 @@ async function bootstrap() {
     } catch {
       // 저장 실패는 무시 (다음에 최신 강의로 시작)
     }
+    if (deleteLectureBtn) deleteLectureBtn.disabled = false;
     renderLectureList();
     setSidebarOpen(false);
     pdfPane.setLecture(found, { autoOpen: autoOpenPdf });
     await studyPane.setLecture(found, settings);
+  }
+
+  let toastTimer = null;
+  function showToast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.hidden = true;
+    }, 6000);
+  }
+
+  /** 지금 보고 있는 강의를 삭제하고 다음 강의로 넘어갑니다 (태스크보드의 강의 삭제와 같음). */
+  async function deleteActiveLecture() {
+    const lec = activeLecture;
+    if (!lec || !window.confirm(deleteConfirmText(lec))) return;
+    const index = getFilteredLectures().findIndex((l) => l.id === lec.id);
+    allLectures = allLectures.filter((l) => l.id !== lec.id);
+    activeLecture = null;
+    populateCourses(allLectures);
+    const remaining = getFilteredLectures();
+    const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)] || pickStartLecture(allLectures, '');
+    if (next) {
+      await selectLectureById(next.id, { autoOpenPdf: false });
+    } else {
+      activeTitleEl.textContent = '강의를 선택하세요';
+      activeCourseEl.textContent = '전체';
+      if (deleteLectureBtn) deleteLectureBtn.disabled = true;
+      renderLectureList();
+    }
+    const result = await deleteLecture(lec.id, { storage: window.localStorage });
+    if (result.error) console.warn('[WARN] 강의 삭제 전송 실패:', result.error);
+    showToast(deleteResultMessage(result.status));
   }
 
   function initResizer() {
@@ -300,6 +341,10 @@ async function bootstrap() {
     }
   });
 
+  deleteLectureBtn?.addEventListener('click', () => {
+    deleteActiveLecture();
+  });
+
   openFlashcardBtn.addEventListener('click', () => {
     flashcard.open(activeLecture);
   });
@@ -354,6 +399,9 @@ async function bootstrap() {
     renderLectureList();
 
     pdfNotesIndex = await loadPdfNotesIndex();
+
+    // 예전에 보내지 못한 강의 삭제 요청이 있으면 다시 보냅니다
+    sendPendingDeletes({ storage: window.localStorage }).catch((e) => console.warn('[WARN] 강의 삭제 재전송 실패:', e));
 
     // 주소에 강의가 있으면 그 강의, 없으면 마지막으로 본 강의(또는 최신 강의)로 시작합니다.
     // 모바일에서는 강의 목록이 ☰ 안에 있어 아무것도 안 고르면 학습 패널이 비어 보이기 때문입니다.

@@ -31,6 +31,9 @@
         </div>
       </div>
       <div class="header-right">
+        <button id="delete-lecture-btn" type="button" class="btn btn-secondary btn-sm btn-delete-lecture" title="잘못 올라간 강의 삭제" aria-label="이 강의 삭제" disabled>
+          🗑 삭제
+        </button>
         <button id="open-flashcard-btn" type="button" class="btn btn-primary btn-sm">
           🃏 플래시카드
         </button>
@@ -39,6 +42,7 @@
         </button>
       </div>
     </header>
+    <div id="study-toast" class="study-toast" role="status" aria-live="polite" hidden></div>
 
     <div class="mobile-pane-tabs" role="tablist" aria-label="모바일 화면 전환">
       <button id="mobile-tab-pdf" type="button" class="mobile-tab-btn" role="tab" data-pane="pdf" aria-selected="false">
