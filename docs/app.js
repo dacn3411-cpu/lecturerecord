@@ -2003,7 +2003,7 @@ async function renderPdfHub() {
     /* 목록이 아직 없으면 안내만 표시 */
   }
   if (!files.length) {
-    status.textContent = 'Drive에 올린 강의자료 PDF가 아직 없어요. 아래 방법대로 올리면 15분 안에 나타나요. 기기에 있는 PDF는 워크스페이스에서 바로 열 수 있어요.';
+    status.textContent = '강의자료 PDF가 아직 없어요. 기기에 있는 PDF는 워크스페이스에서 바로 열 수 있어요.';
     coursesEl.innerHTML = '';
     return;
   }
@@ -2011,7 +2011,7 @@ async function renderPdfHub() {
   files.forEach((f) => {
     byCourse[f.course || '미분류'] = (byCourse[f.course || '미분류'] || 0) + 1;
   });
-  status.textContent = `Drive 강의자료 ${files.length}개`;
+  status.textContent = `강의자료 ${files.length}개`;
   coursesEl.innerHTML = Object.entries(byCourse)
     .sort((a, b) => b[1] - a[1])
     .map(([course, n]) => `<span class="pdf-hub-chip">${escapeHtml(course)} <b>${n}</b></span>`)

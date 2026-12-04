@@ -87,7 +87,7 @@ test('fetchDrivePdf returns bytes for a PDF and explains failures in Korean', as
   await assert.rejects(fetchDrivePdf('x', forbidden), /링크가 있는 모든 사용자/);
 
   const htmlPage = async () => ({ ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('<html>').buffer });
-  await assert.rejects(fetchDrivePdf('x', htmlPage), /공유 설정/);
+  await assert.rejects(fetchDrivePdf('x', htmlPage), /다른 내용/);
 
   const offline = async () => {
     throw new TypeError('Failed to fetch');
@@ -180,4 +180,24 @@ test('중계 서버 주소가 있으면 키 없이 중계 주소로 받고, 끝�
     setDriveProxyUrl('');
   }
   assert.match(driveDownloadUrl('1gX_a-b', ''), /drive\.usercontent/);
+});
+
+test('중계 서버를 쓸 때 오류 문구에 Drive 공유·API 키 안내가 나오지 않음', async () => {
+  setDriveProxyUrl('https://w.example');
+  try {
+    for (const [status, pattern] of [
+      [401, /로그인이 만료/],
+      [403, /찾지 못했습니다/],
+      [404, /찾지 못했습니다/],
+      [502, /HTTP 502/],
+    ]) {
+      await assert.rejects(fetchDrivePdf('ID1', async () => ({ ok: false, status })), (err) => {
+        assert.match(err.message, pattern, String(status));
+        assert.doesNotMatch(err.message, /Drive|API 키|링크가 있는/, String(status));
+        return true;
+      });
+    }
+  } finally {
+    setDriveProxyUrl('');
+  }
 });
