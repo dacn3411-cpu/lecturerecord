@@ -246,6 +246,13 @@ html, body {
   position: relative;
 }
 
+/* 데스크톱에서 ☰ 로 강의 목록을 접습니다 (모바일은 .open 으로 띄움) */
+@media (min-width: 769px) {
+  .workspace-shell.sidebar-collapsed .lecture-sidebar {
+    display: none;
+  }
+}
+
 /* Sidebar */
 .lecture-sidebar {
   width: 280px;
@@ -480,11 +487,12 @@ html, body {
 .pdf-dropzone {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   padding: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 12px;
   position: relative;
 }
 
@@ -518,10 +526,24 @@ html, body {
   color: var(--text-muted);
 }
 
+/* 슬라이드 칸과 교수님 설명 칸이 각자 스크롤합니다 (설명이 슬라이드 아래로 밀려 잘리지 않게) */
 .pdf-canvas-wrap {
+  flex: 1 1 0;
+  min-height: 160px;
+  overflow: auto;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
   width: 100%;
+}
+
+.pdf-canvas-wrap.is-zoomed {
+  justify-content: flex-start;
+}
+
+.pdf-canvas-wrap.is-zoomed .pdf-stage,
+.pdf-canvas-wrap.is-zoomed #pdf-canvas {
+  max-width: none;
 }
 
 #pdf-canvas {
@@ -575,12 +597,25 @@ html, body {
 }
 
 /* Study Subtabs */
-.study-subtabs {
+.study-subtabs-bar {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   padding: 8px 12px;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.study-subtabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+
+.lecture-audio-btn {
+  flex: none;
+  white-space: nowrap;
 }
 
 .subtab-btn {
@@ -1032,9 +1067,34 @@ mark.term-hit {
     text-overflow: ellipsis;
   }
 
-  .study-subtabs {
+  /* 휴대폰은 칸이 좁아 슬라이드와 교수님 설명을 한 줄로 이어 스크롤합니다 */
+  .pdf-pane .pdf-dropzone {
+    overflow: auto;
+  }
+
+  .pdf-pane .pdf-canvas-wrap {
+    flex: none;
+    min-height: 0;
+  }
+
+  .pdf-pane .prof-notes {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .study-subtabs-bar {
     padding: 6px 8px;
     gap: 4px;
+  }
+
+  .study-subtabs {
+    gap: 4px;
+  }
+
+  .lecture-audio-btn {
+    padding: 7px 8px;
+    font-size: 0.78rem;
   }
 
   .subtab-btn {
@@ -1127,9 +1187,11 @@ mark.term-hit {
 }
 
 .prof-notes {
+  flex: 0 1 auto;
+  max-height: 42%;
+  overflow-y: auto;
   width: 100%;
   max-width: 760px;
-  margin-top: 16px;
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
@@ -1312,6 +1374,7 @@ mark.term-hit {
 }
 
 .prof-audio-bar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1326,6 +1389,7 @@ mark.term-hit {
 
 .prof-audio-label {
   flex: none;
+  white-space: nowrap;
   font: 500 0.78rem var(--font-mono, monospace);
   color: var(--text-secondary);
 }

@@ -19,7 +19,7 @@
   <div class="study-app">
     <header class="study-header">
       <div class="header-left">
-        <button id="sidebar-toggle-btn" type="button" class="btn btn-icon" aria-label="강의 목록 열기" aria-expanded="false" aria-controls="lecture-sidebar">
+        <button id="sidebar-toggle-btn" type="button" class="btn btn-icon" aria-label="강의 목록 접기" title="강의 목록 접기·펼치기" aria-expanded="true" aria-controls="lecture-sidebar">
           ☰
         </button>
         <a id="back-to-index-link" href="index.html" class="btn btn-secondary btn-sm">
@@ -83,17 +83,16 @@
                 📂 PDF 열기
               </label>
               <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
-              <select id="drive-pdf-select" class="toolbar-select" aria-label="강의자료 선택" disabled>
+              <select id="drive-pdf-select" class="toolbar-select" aria-label="PDF 선택" disabled>
                 <option value="">강의자료 불러오는 중</option>
               </select>
-              <select id="saved-pdf-select" class="toolbar-select" aria-label="저장된 PDF 선택">
-                <option value="">저장된 PDF 없음</option>
-              </select>
-              <button id="delete-pdf-btn" type="button" class="btn btn-icon btn-sm" title="선택한 PDF 삭제" aria-label="선택한 PDF 삭제" hidden>
-                🗑️
-              </button>
             </div>
 
+            <div class="pdf-toolbar-group pdf-zoom-group">
+              <button id="pdf-zoom-out-btn" type="button" class="btn btn-secondary btn-sm" aria-label="축소" title="축소">－</button>
+              <button id="pdf-zoom-fit-btn" type="button" class="btn btn-secondary btn-sm" aria-label="기본 배율" title="기본 배율">100%</button>
+              <button id="pdf-zoom-in-btn" type="button" class="btn btn-secondary btn-sm" aria-label="확대" title="확대">＋</button>
+            </div>
             <div class="pdf-toolbar-group pdf-nav-group">
               <button id="pdf-prev-btn" type="button" class="btn btn-secondary btn-sm" aria-label="이전 페이지" disabled>
                 ◀ 이전
@@ -107,11 +106,6 @@
               </button>
             </div>
 
-            <div class="pdf-toolbar-group pdf-zoom-group">
-              <button id="pdf-zoom-out-btn" type="button" class="btn btn-secondary btn-sm" aria-label="축소" title="축소">－</button>
-              <button id="pdf-zoom-fit-btn" type="button" class="btn btn-secondary btn-sm" aria-label="기본 배율" title="기본 배율">100%</button>
-              <button id="pdf-zoom-in-btn" type="button" class="btn btn-secondary btn-sm" aria-label="확대" title="확대">＋</button>
-            </div>
 
             <div class="pdf-toolbar-group pdf-search-group">
               <input id="pdf-search-input" type="search" class="toolbar-input" placeholder="PDF 내 검색..." aria-label="PDF 내 검색" />
@@ -171,11 +165,6 @@
             </section>
           </div>
 
-          <div id="prof-audio-bar" class="prof-audio-bar" hidden>
-            <span id="prof-audio-label" class="prof-audio-label">녹음</span>
-            <audio id="prof-audio" controls preload="none" crossorigin="anonymous"></audio>
-            <button id="prof-audio-close" type="button" class="btn btn-icon btn-sm" aria-label="녹음 닫기">✕</button>
-          </div>
 
           <div id="pdf-matches" class="pdf-matches" aria-label="현재 페이지와 관련된 전사 구간">
             <span class="matches-label">관련 전사 구간</span>
@@ -190,6 +179,7 @@
 
         <!-- Right Pane: Study Workspace -->
         <section id="study-pane" class="pane study-pane active-mobile-pane" aria-label="강의 학습 패널">
+          <div class="study-subtabs-bar">
           <div class="study-subtabs" role="tablist" aria-label="학습 탭">
             <button id="subtab-transcript-btn" type="button" class="subtab-btn active" role="tab" data-tab="transcript" aria-selected="true" aria-controls="panel-transcript">
               🎙️ 전사본
@@ -200,6 +190,10 @@
             <button id="subtab-mystudy-btn" type="button" class="subtab-btn" role="tab" data-tab="mystudy" aria-selected="false" aria-controls="panel-mystudy">
               ✏️ 내 메모
             </button>
+          </div>
+          <button id="lecture-audio-btn" type="button" class="btn btn-secondary btn-sm lecture-audio-btn" title="이 강의 녹음을 처음부터 듣기" hidden>
+            ▶ 녹음 듣기
+          </button>
           </div>
 
           <!-- Sub-tab 1: Transcript -->
@@ -248,6 +242,12 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <div id="prof-audio-bar" class="prof-audio-bar" hidden>
+      <span id="prof-audio-label" class="prof-audio-label">녹음</span>
+      <audio id="prof-audio" controls preload="none" crossorigin="anonymous"></audio>
+      <button id="prof-audio-close" type="button" class="btn btn-icon btn-sm" aria-label="녹음 닫기">✕</button>
     </div>
   </div>
 

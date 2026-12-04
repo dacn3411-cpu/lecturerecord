@@ -12,7 +12,11 @@ test('loadLecturesIndex fetches with cache-buster, normalizes, and caches in sto
       ok: true,
       status: 200,
       async json() {
-        return { lectures: [{ id: 'l1', title: '1강' }], tasks: [{ id: 't1' }] };
+        return {
+          lectures: [{ id: 'l1', title: '1강' }],
+          tasks: [{ id: 't1' }],
+          processed_drive_ids: { d1: { name: '1강.m4a', done: true, sha: 'x' }, bad: null },
+        };
       },
     };
   };
@@ -21,6 +25,7 @@ test('loadLecturesIndex fetches with cache-buster, normalizes, and caches in sto
   assert.match(requestedUrl, /^data\/lectures\.json\?t=\d+$/);
   assert.equal(result.lectures.length, 1);
   assert.equal(result.tasks.length, 1);
+  assert.deepEqual(result.processed_drive_ids, { d1: { name: '1강.m4a' } });
 
   const cached = await store.getCachedTranscript('__lectures_index__');
   assert.ok(cached);
@@ -39,7 +44,7 @@ test('loadLecturesIndex falls back to cached copy on network failure', async () 
   };
 
   const result = await loadLecturesIndex({ fetchImpl, store });
-  assert.deepEqual(result, { lectures: [{ id: 'cached-1' }], tasks: [] });
+  assert.deepEqual(result, { lectures: [{ id: 'cached-1' }], tasks: [], processed_drive_ids: {} });
 });
 
 test('loadLecturesIndex throws when network fails and no cache exists', async () => {

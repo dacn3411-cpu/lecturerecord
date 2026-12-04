@@ -163,3 +163,23 @@ export function bookCheckLabels(ref) {
   if (c.text) out.push('책 본문');
   return out;
 }
+
+/**
+ * 강의 원본 녹음의 Drive 파일 id (scripts/pdf_study.py 의 audio_drive_id_for_lecture 와 같은 규칙).
+ * 'recordings/2026-12-03_사례기반 16.m4a' → 처리 기록(processed_drive_ids)에서 이름이 '사례기반 16.m4a' 인 항목.
+ * 찾지 못하면 ''.
+ */
+export function audioDriveIdForLecture(lecture, processedDriveIds) {
+  const squash = (t) => String(t ?? '').normalize('NFC').replace(/\s+/g, '').toLowerCase();
+  const base = String(lecture?.source_file ?? '')
+    .split(/[\\/]/)
+    .pop()
+    .replace(/^\d{4}-\d{2}-\d{2}_/, '');
+  if (!base || !processedDriveIds || typeof processedDriveIds !== 'object') return '';
+  const target = squash(base);
+  for (const [driveId, meta] of Object.entries(processedDriveIds)) {
+    const name = meta && typeof meta === 'object' ? meta.name : '';
+    if (name && squash(name) === target) return driveId;
+  }
+  return '';
+}

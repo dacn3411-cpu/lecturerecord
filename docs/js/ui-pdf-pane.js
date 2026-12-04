@@ -78,8 +78,6 @@ export function createPdfPaneController({
   const zoomInBtn = document.getElementById('pdf-zoom-in-btn');
   const searchInput = document.getElementById('pdf-search-input');
   const searchStatus = document.getElementById('pdf-search-status');
-  const savedSelect = document.getElementById('saved-pdf-select');
-  const deletePdfBtn = document.getElementById('delete-pdf-btn');
   const filenameBar = document.getElementById('pdf-filename-bar');
   const filenameDisplay = document.getElementById('pdf-filename-display');
   const errorBanner = document.getElementById('pdf-error-banner');
@@ -133,6 +131,8 @@ export function createPdfPaneController({
   /** @type {object | null} */
   let activeLecture = null;
   let currentDriveId = '';
+  /** 이 기기에서 직접 연 PDF (강의자료 목록에 없는 것). 강의자료 선택 칸에 함께 보여 줍니다. */
+  let localPdfs = [];
   /** @type {object | null} 교수님 설명 (data/pdfnotes/<강의 id>.json) */
   let pdfNotes = null;
   let lectureSeq = 0;
@@ -351,6 +351,8 @@ export function createPdfPaneController({
       pageIndicator.textContent = idx >= 0 ? `${currentPage} / ${numPages} · 범위 ${idx + 1}/${pages.length}` : `${currentPage} / ${numPages} · 범위 밖`;
     }
     zoomFitBtn.textContent = `${Math.round((scale / 1.25) * 100)}%`;
+    // 100% 보다 크게 보면 칸 너비를 넘어 커지고, 칸 안에서 스크롤합니다
+    canvasWrap?.classList.toggle('is-zoomed', scale > 1.25);
   }
 
   function renderMatches() {
@@ -558,6 +560,22 @@ export function createPdfPaneController({
     audioEl.play().catch(() => {});
   }
 
+  /** 강의 녹음을 처음부터(이미 듣던 중이면 그 자리부터) 재생합니다. 재생할 수 없으면 false. */
+  function playLectureAudio(audioDriveId) {
+    const url = audioDriveId ? audioUrlFor({ audio_drive_id: audioDriveId }) : '';
+    if (!url || !audioEl) return false;
+    audioBar.hidden = false;
+    audioLabel.textContent = '강의 녹음';
+    audioLabel.dataset.ts = '';
+    audioLabel.dataset.driveId = audioDriveId;
+    if (audioEl.dataset.src !== url) {
+      audioEl.dataset.src = url;
+      audioEl.src = url;
+    }
+    audioEl.play().catch(() => {});
+    return true;
+  }
+
   function focusPoint(idx) {
     const card = profList?.querySelector(`[data-point="${idx}"]`) || (inBook() ? profList?.children[Number(idx)] : null);
     if (!card) return;
@@ -575,22 +593,15 @@ export function createPdfPaneController({
     return true;
   }
 
-  async function refreshSavedList(selectedId = currentPdfId) {
-    const list = await store.listPdfs();
-    if (!list.length) {
-      savedSelect.innerHTML = '<option value="">저장된 PDF 없음</option>';
-      deletePdfBtn.hidden = true;
-      return;
+  /** 이 기기에 저장된 PDF 목록을 다시 읽어 선택 칸을 새로 그립니다. */
+  async function refreshSavedList() {
+    try {
+      const list = await store.listPdfs();
+      localPdfs = list.filter((item) => !item.driveId);
+    } catch {
+      localPdfs = [];
     }
-    savedSelect.innerHTML = ['<option value="">저장된 PDF 선택...</option>']
-      .concat(
-        list.map(
-          (item) =>
-            `<option value="${escapeHtml(item.id)}"${item.id === selectedId ? ' selected' : ''}>${escapeHtml(item.name)} (${Number(item.numPages) || 0}p)</option>`
-        )
-      )
-      .join('');
-    deletePdfBtn.hidden = !selectedId;
+    renderDriveOptions();
   }
 
   async function openFromBuffer(buffer, name, existingRecord = null, meta = {}) {
@@ -698,9 +709,19 @@ export function createPdfPaneController({
 
   function renderDriveOptions() {
     if (!driveSelect) return;
+    const localHtml = localPdfs.length
+      ? `<optgroup label="직접 연 PDF">${localPdfs
+          .map(
+            (item) =>
+              `<option value="local:${escapeHtml(item.id)}"${!currentDriveId && item.id === currentPdfId ? ' selected' : ''}>${escapeHtml(item.name)}</option>`
+          )
+          .join('')}</optgroup>`
+      : '';
     if (!driveFiles.length) {
-      driveSelect.innerHTML = '<option value="">강의자료 없음</option>';
-      driveSelect.disabled = true;
+      driveSelect.innerHTML = localPdfs.length
+        ? `<option value="">PDF 선택</option>${localHtml}`
+        : '<option value="">강의자료 없음</option>';
+      driveSelect.disabled = !localPdfs.length;
       return;
     }
     driveSelect.disabled = false;
@@ -723,7 +744,8 @@ export function createPdfPaneController({
           const items = ranked.filter((r) => r.match === key);
           return items.length ? `<optgroup label="${label}">${items.map(optionHtml).join('')}</optgroup>` : '';
         })
-        .join('');
+        .join('') +
+      localHtml;
   }
 
   /** Drive 에서 PDF 를 엽니다. 이 기기에 이미 받아 둔 적이 있으면 다시 받지 않습니다. */
@@ -890,39 +912,18 @@ export function createPdfPaneController({
       }
     });
 
-    savedSelect.addEventListener('change', async () => {
-      const id = savedSelect.value;
-      deletePdfBtn.hidden = !id;
-      if (!id) return;
-      const rec = await store.getPdf(id);
-      const file = rec?.driveId ? driveFiles.find((f) => f.id === rec.driveId) : null;
-      if (file && typeof onDriveFileChosen === 'function') onDriveFileChosen(file);
-      if (rec?.data) {
-        await openFromBuffer(rec.data, rec.name, rec);
-      }
-    });
-
     driveSelect?.addEventListener('change', async () => {
-      const file = driveFiles.find((f) => f.id === driveSelect.value);
+      const value = driveSelect.value;
+      if (value.startsWith('local:')) {
+        const rec = await store.getPdf(value.slice('local:'.length));
+        if (rec?.data) await openFromBuffer(rec.data, rec.name, rec);
+        return;
+      }
+      const file = driveFiles.find((f) => f.id === value);
       if (!file) return;
       // 자료를 고르면 그 자료의 강의도 학습 패널에 띄웁니다 (모바일에서는 강의 목록이 ☰ 안에 숨어 있음)
       if (typeof onDriveFileChosen === 'function') onDriveFileChosen(file);
       await openFromDrive(file);
-    });
-
-    deletePdfBtn.addEventListener('click', async () => {
-      if (!currentPdfId) return;
-      await store.deletePdf(currentPdfId);
-      currentPdfId = '';
-      if (currentHandle) {
-        await closePdf(currentHandle);
-        currentHandle = null;
-      }
-      resetViewerState();
-      await refreshSavedList('');
-      if (typeof onPdfLoaded === 'function') {
-        onPdfLoaded([]);
-      }
     });
 
     profSection?.addEventListener('click', async (e) => {
@@ -1011,5 +1012,6 @@ export function createPdfPaneController({
     setDriveFiles,
     setLecture,
     openFromDrive,
+    playLectureAudio,
   };
 }

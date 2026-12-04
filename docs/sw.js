@@ -1,6 +1,6 @@
 // 설치(웹앱) 조건을 맞추고, 오프라인에서도 마지막 화면을 보여주는 서비스 워커.
 // 화면·데이터는 항상 네트워크 우선이라 새 버전이 바로 반영됩니다.
-const CACHE = 'lecturerecord-shell-v5';
+const CACHE = 'lecturerecord-shell-v6';
 const SHELL = ['./', './index.html', './index.css', './app.js', './manifest.json', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

@@ -28,8 +28,19 @@ function withCacheBuster(url) {
  * @param {string} [options.url='data/lectures.json'] - URL to lectures index JSON.
  * @param {typeof fetch} [options.fetchImpl] - Custom fetch implementation (for testing).
  * @param {object | null} [options.store] - Optional study store supporting `cacheTranscript` / `getCachedTranscript`.
- * @returns {Promise<{ lectures: Array<object>, tasks: Array<object> }>} Normalized lectures and tasks.
+ * @returns {Promise<{ lectures: Array<object>, tasks: Array<object>, processed_drive_ids: object }>}
+ *   Normalized lectures and tasks, plus the recording names by Drive id (for the "녹음 듣기" button).
  */
+/** 녹음 처리 기록에서 이름만 남깁니다 (캐시를 작게 유지). */
+function slimDriveIds(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, meta] of Object.entries(raw)) {
+    if (meta && typeof meta === 'object' && typeof meta.name === 'string' && meta.name) out[id] = { name: meta.name };
+  }
+  return out;
+}
+
 export async function loadLecturesIndex(options = {}) {
   const url = typeof options.url === 'string' && options.url.trim() ? options.url.trim() : 'data/lectures.json';
   const fetchImpl = options.fetchImpl || globalThis.fetch;
@@ -47,6 +58,7 @@ export async function loadLecturesIndex(options = {}) {
     const normalized = {
       lectures: Array.isArray(data?.lectures) ? data.lectures : [],
       tasks: Array.isArray(data?.tasks) ? data.tasks : [],
+      processed_drive_ids: slimDriveIds(data?.processed_drive_ids),
     };
     if (store && typeof store.cacheTranscript === 'function') {
       try {
@@ -65,6 +77,7 @@ export async function loadLecturesIndex(options = {}) {
           return {
             lectures: Array.isArray(parsed?.lectures) ? parsed.lectures : [],
             tasks: Array.isArray(parsed?.tasks) ? parsed.tasks : [],
+            processed_drive_ids: slimDriveIds(parsed?.processed_drive_ids),
           };
         }
       } catch {
