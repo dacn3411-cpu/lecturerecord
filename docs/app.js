@@ -2736,7 +2736,7 @@ function renderLectureHero() {
   const el = document.getElementById('lec-hero-latest');
   if (el) {
     el.textContent = latest
-      ? `최근 · ${latest.course || latest.course_name || ''} ${latest.title || latest.lecture_title || ''}`.trim()
+      ? `최근 · ${latest.course || latest.course_name || ''} ${lectureOverview(latest.title || latest.lecture_title, latest.course || latest.course_name)}`.trim()
       : '녹음을 올리면 여기에 쌓여요';
   }
 }
