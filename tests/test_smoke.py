@@ -1481,6 +1481,32 @@ class TestZipPdfIndex(unittest.TestCase):
                 zf.writestr(name, b"%PDF-1.4 test")
         return buf.getvalue()
 
+    def test_update_pdf_index_keeps_list_without_folder_ids(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pdfs.json"
+            old = [
+                {"id": "1PdfAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "name": "01 지역사회작업치료의 이해.pdf", "course": "지역사회재활", "root": "rootA"},
+                {"id": "1PdfBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", "name": "5. 지각.pdf", "course": "감각과인지재활", "root": "rootB"},
+            ]
+            path.write_text(json.dumps({"updated_at": "x", "files": old}, ensure_ascii=False), encoding="utf-8")
+            for folder_ids in ([], [""], None):
+                with self.subTest(folder_ids=folder_ids):
+                    self.assertEqual(self.mod.update_pdf_index(folder_ids, path), 2)
+                    self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))["files"]), 2)
+
+            # 폴더 하나만 읽으면(rootB 를 읽다 실패) 읽지 않은 rootA 항목도 남아 있어야 함
+            orig = self.mod.scan_folder
+            self.mod.scan_folder = lambda root, sa, norm: (_ for _ in ()).throw(RuntimeError("drive down"))
+            try:
+                self.assertEqual(self.mod.update_pdf_index(["rootB"], path), 2)
+            finally:
+                self.mod.scan_folder = orig
+            names = sorted(f["name"] for f in json.loads(path.read_text(encoding="utf-8"))["files"])
+            self.assertEqual(names, ["01 지역사회작업치료의 이해.pdf", "5. 지각.pdf"])
+
     def test_decode_zip_member_name(self):
         import zipfile
 

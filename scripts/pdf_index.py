@@ -443,8 +443,15 @@ def update_pdf_index(folder_ids, index_path: Path, sa_json: str = "", normalize_
     if isinstance(folder_ids, str):
         folder_ids = [folder_ids]
     old_entries = load_pdf_index(index_path)
+    roots = list(dict.fromkeys(f for f in (folder_ids or []) if f))
+    if not roots:
+        # 폴더 ID 비밀값이 빠지면 빈 목록으로 덮어써서 학습 화면의 PDF가 전부 사라졌던 문제(2026-12-04) 방지
+        print(f"[WARN] PDF 목록: Drive 폴더 ID 비밀값(GOOGLE_DRIVE_FOLDER_ID·GOOGLE_DRIVE_PDF_FOLDER_ID)이 없어 기존 목록 {len(old_entries)}개를 그대로 둡니다.")
+        return len(old_entries)
     all_entries: List[Dict[str, Any]] = []
-    for root in dict.fromkeys(f for f in folder_ids if f):
+    # 이번에 읽지 않는 폴더(비밀값이 하나만 빠진 경우 등)에서 나온 기존 항목은 지우지 않고 둡니다
+    all_entries.extend(o for o in old_entries if o.get("root") and o.get("root") not in roots)
+    for root in roots:
         try:
             entries, zips = scan_folder(root, sa_json, normalize_course)
             entries = entries + expand_zips(zips, old_entries, normalize_course)
