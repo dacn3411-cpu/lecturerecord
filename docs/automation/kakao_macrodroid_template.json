@@ -1,0 +1,46 @@
+{
+  "macro_name": "LectureRecord_KakaoTalk_AutoTaskSync",
+  "description": "갤럭시에서 지정한 카카오톡 단체 채팅방의 알림을 수신하면 GitHub repository_dispatch API로 안전하게 전송하여 AI가 과제·공지·일정만 추출해 태스크보드, 노션, 삼성 캘린더에 자동 등록합니다. (채팅 원문은 Git 커밋에 저장되지 않습니다.)",
+  "privacy_note": "repository_dispatch 페이로드는 Git 커밋 히스토리에 남지 않으며, 잡담 메시지는 자동 필터링되고 개인정보(연락처 등)는 마스킹됩니다.",
+  "trigger": {
+    "type": "NotificationReceived",
+    "application": "카카오톡 (com.kakao.talk)",
+    "title_filter_examples": [
+      "작업치료",
+      "3학년",
+      "공지",
+      "조별",
+      "팀플"
+    ],
+    "text_exclude_patterns": [
+      "이모티콘을 보냈습니다",
+      "사진을 보냈습니다",
+      "동영상을 보냈습니다"
+    ]
+  },
+  "actions": [
+    {
+      "step": 1,
+      "type": "HTTPRequest",
+      "method": "POST",
+      "url": "https://api.github.com/repos/dacn3411-cpu/lecturerecord/dispatches",
+      "headers": {
+        "Authorization": "Bearer YOUR_GITHUB_PAT_TOKEN",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json"
+      },
+      "content_type": "application/json",
+      "body_template": {
+        "event_type": "kakao_message",
+        "client_payload": {
+          "room": "{not_title}",
+          "sender": "{not_subtext}",
+          "message": "{not_text}",
+          "received_at": "{year}-{month_digit}-{dayofmonth}T{hour}:{minute}:00+09:00"
+        }
+      },
+      "macrodroid_raw_json_body": "{\"event_type\":\"kakao_message\",\"client_payload\":{\"room\":\"[not_title]\",\"sender\":\"[not_subtext]\",\"message\":\"[not_text]\",\"received_at\":\"[year]-[month_digit]-[dayofmonth]T[hour]:[minute]:00+09:00\"}}"
+    }
+  ]
+}

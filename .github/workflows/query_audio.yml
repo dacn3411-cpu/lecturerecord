@@ -1,0 +1,48 @@
+# 데이터(노트·전사본·강의 목록·캘린더)는 비공개 저장소 lecturerecord-data 에 있습니다 (scripts/ci/data_repo.sh).
+# 이 저장소는 공개라 Actions 로그를 누구나 볼 수 있으므로, 입력은 이벤트 파일에서 읽고 출력은 비공개 저장소 logs/ 에만 남깁니다.
+name: Query Specific Lecture Audio
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_targets:
+        description: 'Comma-separated drive_id:label pairs'
+        required: true
+      question:
+        description: 'Question to ask Gemini about the audio'
+        required: true
+
+jobs:
+  query_audio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install google-genai requests
+
+      - name: Connect Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh setup
+
+      - name: Run Targeted Audio Q&A
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        # 답은 강의 내용이라 공개 로그 대신 비공개 저장소 logs/query_audio/ 에 남습니다
+        run: >-
+          scripts/ci/data_repo.sh run query_audio --
+          python scripts/ci/event_env.py DRIVE_TARGETS=inputs.drive_targets AUDIO_QUESTION=inputs.question
+          -- python scripts/query_audio.py
+      - name: Save to Private Data Repository
+        if: always()
+        run: scripts/ci/data_repo.sh commit "🤖 Audio Q&A log [skip ci]"
+

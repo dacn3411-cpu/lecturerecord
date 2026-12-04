@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF 대조 학습 — TaskBoard</title>
+  <meta name="description" content="강의 전사본, AI 핵심 노트, 시험 강조 포인트, 로컬 PDF 슬라이드와 플래시카드를 한 화면에서 학습하는 워크스페이스" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="icon" href="data:," />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="study.css" />
+  <script src="js/gateway.js?v=20261204"></script>
+</head>
+<body>
+  <div class="study-app">
+    <header class="study-header">
+      <div class="header-left">
+        <button id="sidebar-toggle-btn" type="button" class="btn btn-icon" aria-label="강의 목록 열기" aria-expanded="false" aria-controls="lecture-sidebar">
+          ☰
+        </button>
+        <a id="back-to-index-link" href="index.html" class="btn btn-secondary btn-sm">
+          ← TaskBoard
+        </a>
+        <div class="active-lecture-meta">
+          <span id="active-course-badge" class="course-badge">전체</span>
+          <h1 id="active-lecture-title" class="active-lecture-title">강의를 선택하세요</h1>
+        </div>
+      </div>
+      <div class="header-right">
+        <button id="open-flashcard-btn" type="button" class="btn btn-primary btn-sm">
+          🃏 플래시카드
+        </button>
+        <button id="theme-toggle-btn" type="button" class="btn btn-secondary btn-sm" aria-label="테마 전환">
+          ☀️ 라이트
+        </button>
+      </div>
+    </header>
+
+    <div class="mobile-pane-tabs" role="tablist" aria-label="모바일 화면 전환">
+      <button id="mobile-tab-pdf" type="button" class="mobile-tab-btn" role="tab" data-pane="pdf" aria-selected="false">
+        📄 PDF 뷰어
+      </button>
+      <button id="mobile-tab-study" type="button" class="mobile-tab-btn active" role="tab" data-pane="study" aria-selected="true">
+        📖 학습 패널
+      </button>
+    </div>
+
+    <div class="workspace-shell">
+      <aside id="lecture-sidebar" class="lecture-sidebar" aria-label="강의 목록 사이드바">
+        <div class="sidebar-controls">
+          <div class="sidebar-header-row">
+            <h2 class="sidebar-title">강의 목록</h2>
+            <span id="lecture-count-badge" class="count-badge">0개</span>
+          </div>
+          <label for="course-filter" class="sr-only">과목 필터</label>
+          <select id="course-filter" class="sidebar-select" aria-label="과목 필터">
+            <option value="">전체</option>
+          </select>
+          <label for="lecture-search" class="sr-only">강의 검색</label>
+          <input id="lecture-search" type="search" class="sidebar-input" placeholder="강의, 요약, 키워드 검색..." autocomplete="off" />
+        </div>
+        <div id="lecture-list" class="lecture-list" role="list">
+          <div class="empty-state">강의 목록을 불러오는 중...</div>
+        </div>
+      </aside>
+
+      <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+      <main class="workspace-split">
+        <!-- Left Pane: PDF Viewer -->
+        <section id="pdf-pane" class="pane pdf-pane" aria-label="PDF 슬라이드 뷰어">
+          <div class="pdf-toolbar">
+            <div class="pdf-toolbar-group">
+              <label for="pdf-file-input" class="btn btn-secondary btn-sm pdf-upload-btn">
+                📂 PDF 열기
+              </label>
+              <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
+              <select id="drive-pdf-select" class="toolbar-select" aria-label="Drive 강의자료 선택" disabled>
+                <option value="">Drive 강의자료 불러오는 중</option>
+              </select>
+              <select id="saved-pdf-select" class="toolbar-select" aria-label="저장된 PDF 선택">
+                <option value="">저장된 PDF 없음</option>
+              </select>
+              <button id="delete-pdf-btn" type="button" class="btn btn-icon btn-sm" title="선택한 PDF 삭제" aria-label="선택한 PDF 삭제" hidden>
+                🗑️
+              </button>
+              <button id="drive-key-btn" type="button" class="btn btn-secondary btn-sm" title="Google Drive API 키 설정">🔑 Drive 키</button>
+            </div>
+
+            <div class="pdf-toolbar-group pdf-nav-group">
+              <button id="pdf-prev-btn" type="button" class="btn btn-secondary btn-sm" aria-label="이전 페이지" disabled>
+                ◀ 이전
+              </button>
+              <div class="pdf-page-box">
+                <input id="pdf-page-input" type="number" min="1" value="1" class="page-input" aria-label="페이지 번호" disabled />
+                <span id="pdf-page-indicator" class="page-indicator">- / -</span>
+              </div>
+              <button id="pdf-next-btn" type="button" class="btn btn-secondary btn-sm" aria-label="다음 페이지" disabled>
+                다음 ▶
+              </button>
+            </div>
+
+            <div class="pdf-toolbar-group pdf-zoom-group">
+              <button id="pdf-zoom-out-btn" type="button" class="btn btn-secondary btn-sm" aria-label="축소" title="축소">－</button>
+              <button id="pdf-zoom-fit-btn" type="button" class="btn btn-secondary btn-sm" aria-label="기본 배율" title="기본 배율">100%</button>
+              <button id="pdf-zoom-in-btn" type="button" class="btn btn-secondary btn-sm" aria-label="확대" title="확대">＋</button>
+            </div>
+
+            <div class="pdf-toolbar-group pdf-search-group">
+              <input id="pdf-search-input" type="search" class="toolbar-input" placeholder="PDF 내 검색..." aria-label="PDF 내 검색" />
+              <span id="pdf-search-status" class="search-status"></span>
+            </div>
+          </div>
+
+          <div id="pdf-filename-bar" class="pdf-filename-bar" hidden>
+            <span id="pdf-filename-display" class="pdf-filename-text"></span>
+          </div>
+
+          <div id="book-return-bar" class="book-return-bar" hidden>
+            <span id="book-return-label" class="book-return-label">교재 보는 중</span>
+            <button id="book-return-btn" type="button" class="btn btn-secondary btn-sm">← 슬라이드로 돌아가기</button>
+          </div>
+
+          <div id="exam-range-bar" class="exam-range-bar" hidden>
+            <div class="exam-range-info">
+              <strong id="exam-range-title" class="exam-range-title"></strong>
+              <span id="exam-range-said" class="exam-range-said"></span>
+            </div>
+            <div class="exam-range-actions">
+              <button id="exam-range-go" type="button" class="btn btn-secondary btn-sm">시험범위로 이동</button>
+              <button id="exam-range-only" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">시험범위만 보기</button>
+              <button id="exam-range-play" type="button" class="btn btn-secondary btn-sm" hidden>▶ 교수님 말 듣기</button>
+            </div>
+          </div>
+
+          <div id="pdf-error-banner" class="error-banner" role="alert" hidden></div>
+
+          <div id="pdf-dropzone" class="pdf-dropzone">
+            <div id="pdf-empty-state" class="pdf-empty-state">
+              <div class="empty-icon" aria-hidden="true">📄</div>
+              <p class="empty-title">강의 PDF 슬라이드를 여기에 드래그하거나 선택하세요</p>
+              <p class="empty-hint">업로드한 PDF는 서버로 전송되지 않고 내 브라우저(IndexedDB)에만 안전하게 저장됩니다.</p>
+            </div>
+            <div id="pdf-canvas-wrap" class="pdf-canvas-wrap" hidden>
+              <div class="pdf-stage">
+                <canvas id="pdf-canvas"></canvas>
+                <div id="pdf-hl-layer" class="pdf-hl-layer"></div>
+              </div>
+            </div>
+            <section id="prof-notes" class="prof-notes" aria-label="교수님 설명" hidden>
+              <div class="prof-notes-head">
+                <h2 class="prof-notes-title">교수님 설명</h2>
+                <span id="prof-notes-count" class="prof-notes-count"></span>
+              </div>
+              <div id="prof-notes-pages" class="prof-notes-pages"></div>
+              <ol id="prof-notes-list" class="prof-notes-list"></ol>
+              <div id="book-refs" class="book-refs" hidden>
+                <div class="prof-notes-head">
+                  <h3 class="book-refs-title">교재에서 볼 곳</h3>
+                  <span id="book-refs-count" class="prof-notes-count"></span>
+                </div>
+                <ol id="book-refs-list" class="book-refs-list"></ol>
+              </div>
+            </section>
+          </div>
+
+          <div id="prof-audio-bar" class="prof-audio-bar" hidden>
+            <span id="prof-audio-label" class="prof-audio-label">녹음</span>
+            <audio id="prof-audio" controls preload="none" crossorigin="anonymous"></audio>
+            <button id="prof-audio-close" type="button" class="btn btn-icon btn-sm" aria-label="녹음 닫기">✕</button>
+          </div>
+
+          <div id="pdf-matches" class="pdf-matches" aria-label="현재 페이지와 관련된 전사 구간">
+            <span class="matches-label">관련 전사 구간</span>
+            <div id="pdf-matches-list" class="matches-list">
+              <span class="matches-empty">PDF와 전사본을 함께 열면 관련 구간이 표시됩니다.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Split Resizer -->
+        <div id="split-resizer" class="split-resizer" role="separator" aria-orientation="vertical" aria-label="화면 분할 크기 조절" tabindex="0"></div>
+
+        <!-- Right Pane: Study Workspace -->
+        <section id="study-pane" class="pane study-pane active-mobile-pane" aria-label="강의 학습 패널">
+          <div class="study-subtabs" role="tablist" aria-label="학습 탭">
+            <button id="subtab-transcript-btn" type="button" class="subtab-btn active" role="tab" data-tab="transcript" aria-selected="true" aria-controls="panel-transcript">
+              🎙️ 전사본
+            </button>
+            <button id="subtab-notes-btn" type="button" class="subtab-btn" role="tab" data-tab="notes" aria-selected="false" aria-controls="panel-notes">
+              📝 노트/시험
+            </button>
+            <button id="subtab-mystudy-btn" type="button" class="subtab-btn" role="tab" data-tab="mystudy" aria-selected="false" aria-controls="panel-mystudy">
+              ✏️ 내 메모
+            </button>
+          </div>
+
+          <!-- Sub-tab 1: Transcript -->
+          <div id="panel-transcript" class="subtab-panel active" role="tabpanel" aria-labelledby="subtab-transcript-btn">
+            <div class="transcript-toolbar">
+              <input id="transcript-search-input" type="search" class="toolbar-input" placeholder="전사본 내용 검색..." aria-label="전사본 검색" />
+              <span id="transcript-meta-info" class="transcript-meta"></span>
+            </div>
+            <div id="transcript-content" class="transcript-content">
+              <div class="empty-state">강의를 고르면 전사본이 표시됩니다.<br /><button type="button" class="btn btn-primary btn-sm empty-action" data-open-lectures>☰ 강의 목록 열기</button></div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Notes & Exam -->
+          <div id="panel-notes" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-notes-btn" hidden>
+            <div id="notes-content" class="notes-content">
+              <div class="empty-state">강의를 선택하면 핵심 요약, 시험 강조, 상세 필기, 핵심 용어, 심화 아티클이 표시됩니다.</div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: My Study (Notes, Bookmarks & Export) -->
+          <div id="panel-mystudy" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-mystudy-btn" hidden>
+            <div class="mystudy-editor">
+              <label for="study-note-input" class="field-label">내 학습 메모 (현재 PDF 페이지 및 선택 구간 연결)</label>
+              <textarea id="study-note-input" class="study-textarea" rows="4" placeholder="이 강의에 대한 메모를 입력하세요..."></textarea>
+              <div class="mystudy-actions">
+                <button id="save-note-btn" type="button" class="btn btn-primary btn-sm">💾 메모 저장</button>
+                <button id="add-bookmark-btn" type="button" class="btn btn-secondary btn-sm">🔖 북마크</button>
+                <button id="export-md-btn" type="button" class="btn btn-secondary btn-sm">📥 Markdown 내보내기</button>
+              </div>
+            </div>
+
+            <div class="mystudy-section">
+              <h3 class="section-heading">🔖 저장된 북마크</h3>
+              <div id="bookmarks-list" class="saved-items-list">
+                <div class="empty-inline">저장된 북마크가 없습니다.</div>
+              </div>
+            </div>
+
+            <div class="mystudy-section">
+              <h3 class="section-heading">✏️ 저장된 내 메모</h3>
+              <div id="study-notes-list" class="saved-items-list">
+                <div class="empty-inline">작성된 메모가 없습니다.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Flashcard Modal -->
+  <div id="flashcard-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="flashcard-modal-title" hidden>
+    <div class="modal-dialog flashcard-modal">
+      <div class="modal-header">
+        <h2 id="flashcard-modal-title" class="modal-title">🃏 핵심 용어 & 시험 플래시카드</h2>
+        <div class="modal-header-right">
+          <span id="flashcard-progress" class="flashcard-progress">0 / 0</span>
+          <button id="close-flashcard-btn" type="button" class="btn btn-secondary btn-sm modal-close" aria-label="닫기">닫기</button>
+        </div>
+      </div>
+
+      <div id="flashcard-body" class="modal-body">
+        <div id="flashcard-card" class="flashcard" tabindex="0" role="button" aria-label="플래시카드 뒤집기">
+          <div id="flashcard-category" class="flashcard-category">핵심 용어</div>
+          <div id="flashcard-text" class="flashcard-text">카드를 불러오는 중...</div>
+          <div id="flashcard-hint" class="flashcard-hint">클릭하거나 Space 키를 눌러 정답을 확인하세요</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="flashcard-nav">
+          <button id="flashcard-prev-btn" type="button" class="btn btn-secondary btn-sm">◀ 이전</button>
+          <button id="flashcard-flip-btn" type="button" class="btn btn-primary btn-sm">🔄 뒤집기</button>
+          <button id="flashcard-next-btn" type="button" class="btn btn-secondary btn-sm">다음 ▶</button>
+        </div>
+        <div class="flashcard-actions">
+          <button id="flashcard-review-btn" type="button" class="btn btn-warning btn-sm">🔁 다시 복습</button>
+          <button id="flashcard-know-btn" type="button" class="btn btn-success btn-sm">✅ 알고 있음</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/study-app.js"></script>
+</body>
+</html>

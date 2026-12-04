@@ -1,0 +1,92 @@
+# 데이터(노트·전사본·강의 목록·캘린더)는 비공개 저장소 lecturerecord-data 에 있습니다 (scripts/ci/data_repo.sh).
+# 이 저장소는 공개라 Actions 로그를 누구나 볼 수 있으므로, 입력은 이벤트 파일에서 읽고 출력은 비공개 저장소 logs/ 에만 남깁니다.
+name: Sync KakaoTalk & CyberCampus Tasks
+
+on:
+  repository_dispatch:
+    types:
+      - kakao_batch
+      - kakao_message
+      - kakao_export
+      - kakao_drive
+      - cybercampus_sync
+      - lecture_delete
+      - manual_task
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '동기화 대상 (all / cybercampus / kakao_drive / kakao_text)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - cybercampus
+          - kakao_drive
+          - kakao_text
+      room_name:
+        description: '카카오톡 채팅방 이름 (kakao_text 모드 시 선택)'
+        required: false
+        default: ''
+      text_content:
+        description: '분석할 카카오톡 공지 또는 사이버캠퍼스 텍스트 (kakao_text 모드 시)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: task-sources-sync
+  cancel-in-progress: false
+
+jobs:
+  sync_task_sources:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Connect Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh setup
+
+      - name: Run KakaoTalk & CyberCampus Task Sync
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_TASK_DB_ID: ${{ secrets.NOTION_TASK_DB_ID }}
+          NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          KAKAO_ALLOWED_ROOMS: ${{ secrets.KAKAO_ALLOWED_ROOMS }}
+          LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
+          LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
+          LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
+          LMS_SESSION_COOKIE: ${{ secrets.LMS_SESSION_COOKIE }}
+          LMS_ICAL_URL: ${{ secrets.LMS_ICAL_URL }}
+        run: >-
+          scripts/ci/data_repo.sh run sync_sources --
+          python scripts/ci/event_env.py SYNC_EVENT=1
+          -- python scripts/sync_sources.py
+
+      - name: Save to Private Data Repository
+        if: always()
+        run: scripts/ci/data_repo.sh commit "🤖 Auto-sync tasks (KakaoTalk / CyberCampus) [skip ci]"

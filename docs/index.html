@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TaskBoard</title>
+  <meta name="description" content="강의 녹음, 카카오톡 단체 채팅, 고신대학교 사이버캠퍼스의 과제·시험·공지를 하나로 모으는 AI 통합 태스크보드 및 노션·삼성캘린더 연동 시스템" />
+  <meta name="theme-color" content="#f6f1e7" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="TaskBoard" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&family=JetBrains+Mono:wght@500;700&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="index.css?v=20261203p" />
+  <script src="js/gateway.js?v=20261204"></script>
+</head>
+<body>
+  <!-- 앱 시작 로딩 화면: 데이터가 도착하면 사라짐 -->
+  <div id="splash" class="splash" role="status" aria-label="불러오는 중">
+    <div class="splash-bg" aria-hidden="true"></div>
+    <picture>
+      <!-- 컴퓨터·태블릿(폭 768px 이상)에서는 로딩 그림을 쓰지 않으므로 받지도 않음 -->
+      <source media="(min-width: 768px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
+      <img class="splash-img" src="img/splash-1440.jpg" srcset="img/splash-1440.jpg 1440w, img/splash-4k.jpg 2880w" sizes="100vw" alt="" decoding="async" fetchpriority="high" />
+    </picture>
+    <div class="splash-foot">
+      <div class="splash-name">TaskBoard</div>
+      <div class="splash-bar"><span></span></div>
+    </div>
+  </div>
+  <script>
+    window.__splashStart = Date.now();
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      var sp = document.getElementById('splash');
+      if (sp) sp.remove();
+    }
+    setTimeout(function () { var s = document.getElementById('splash'); if (s) s.classList.add('is-hidden'); }, 7000);
+  </script>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-book-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></symbol><symbol id="i-circle-check-big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></symbol><symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4" /> <path d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /> <path d="M8 14h.01" /> <path d="M12 14h.01" /> <path d="M16 14h.01" /> <path d="M8 18h.01" /> <path d="M12 18h.01" /> <path d="M16 18h.01" /></symbol><symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4" /> <path d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /></symbol><symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h.01" /> <path d="M3 18h.01" /> <path d="M3 6h.01" /> <path d="M8 12h13" /> <path d="M8 18h13" /> <path d="M8 6h13" /></symbol><symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <line x1="12" x2="12" y1="19" y2="22" /></symbol><symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></symbol><symbol id="i-graduation-cap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /> <path d="M22 10v6" /> <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></symbol><symbol id="i-pencil-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /> <path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z" /> <path d="m15 5 3 3" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" /> <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /> <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /> <line x1="10" x2="10" y1="11" y2="17" /> <line x1="14" x2="14" y1="11" y2="17" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /> <path d="M14 2v4a2 2 0 0 0 2 2h4" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol><symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol><symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></symbol><symbol id="i-hospital" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v4" /> <path d="M14 14h-4" /> <path d="M14 18h-4" /> <path d="M14 8h-4" /> <path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2" /> <path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol><symbol id="i-notebook-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M9.5 8h5" /> <path d="M9.5 12H16" /> <path d="M9.5 16H14" /></symbol><symbol id="i-megaphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z" /> <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></symbol><symbol id="i-backpack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /> <path d="M8 10h8" /> <path d="M8 18h8" /> <path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6" /> <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="17 8 12 3 7 8" /> <line x1="12" x2="12" y1="3" y2="15" /></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4" /> <path d="m21 2-9.6 9.6" /> <circle cx="7.5" cy="15.5" r="5.5" /></symbol><symbol id="i-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol><symbol id="i-link-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2" /> <path d="M15 7h2a5 5 0 1 1 0 10h-2" /> <line x1="8" x2="16" y1="12" y2="12" /></symbol><symbol id="i-building-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /> <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /> <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /> <path d="M10 6h4" /> <path d="M10 10h4" /> <path d="M10 14h4" /> <path d="M10 18h4" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol></svg>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-list"/></svg></div>
+        <div class="brand-title">
+          <h1>LectureRecord AI</h1>
+          <p>강의 녹음 · 카카오톡 단톡방 · 고신대 사이버캠퍼스 통합 태스크보드</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-header-refresh" type="button" class="btn btn-secondary" onclick="loadLectureData()">
+          <svg class="ic" aria-hidden="true"><use href="#i-refresh-cw"/></svg>데이터 새로고침
+        </button>
+        <a id="github-actions-link" href="https://github.com/dacn3411-cpu/lecturerecord/actions" target="_blank" rel="noopener" class="btn btn-secondary">
+          <svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Actions 현황
+        </a>
+      </div>
+    </header>
+
+    <!-- PRIMARY NAVIGATION -->
+    <nav class="nav-primary" role="tablist">
+      <button id="primary-lectures-btn" class="primary-tab-btn" role="tab" onclick="switchPrimary('lectures')">
+        <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>대학강의
+      </button>
+      <button id="primary-tasks-btn" class="primary-tab-btn active" role="tab" onclick="switchPrimary('tasks')">
+        <svg class="ic" aria-hidden="true"><use href="#i-circle-check-big"/></svg>태스크보드
+      </button>
+      <!-- 연동·설정 탭은 숨김(필요하면 hidden 제거). 토큰 입력 등 내부 흐름에서는 계속 열릴 수 있음 -->
+      <button id="primary-settings-btn" class="primary-tab-btn" role="tab" hidden onclick="switchPrimary('settings')">
+        <svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>연동 · 설정
+      </button>
+    </nav>
+
+    <!-- ======================================================================
+         SECTION 1: 대학강의 (UNIVERSITY LECTURES)
+         ====================================================================== -->
+    <div id="section-lectures" class="primary-section">
+      <nav class="nav-sub" role="tablist">
+        <button id="subtab-lectures-browse-btn" class="tab-btn active" role="tab" onclick="switchSub('lectures','browse')">
+          <svg class="ic" aria-hidden="true"><use href="#i-headphones"/></svg>강의 보기
+        </button>
+        <button id="subtab-lectures-upload-btn" class="tab-btn" role="tab" onclick="switchSub('lectures','upload')">
+          <svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>녹음 업로드
+        </button>
+        <button id="subtab-lectures-pdf-btn" class="tab-btn" role="tab" onclick="switchSub('lectures','pdf')">
+          <svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>PDF 대조
+        </button>
+      </nav>
+
+      <!-- SUB 1-1: LECTURE BROWSER (course -> date -> detail) -->
+      <section id="subpanel-lectures-browse" class="sub-panel active">
+        <section class="lec-hero" id="lec-hero" aria-label="강의 녹음 요약">
+          <canvas class="lec-canvas" id="lec-canvas" aria-hidden="true"></canvas>
+          <div class="lec-veil" aria-hidden="true"></div>
+          <div class="lec-copy">
+            <div class="lec-kicker">분석된 강의</div>
+            <div class="lec-count"><span id="lec-hero-count">0</span><small>개</small></div>
+            <div class="lec-latest" id="lec-hero-latest">불러오는 중</div>
+          </div>
+        </section>
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">강좌별 강의 보기</h2>
+              <p class="card-subtitle">강좌를 선택하고 날짜를 고르면 해당 강의의 개요가 나옵니다. 필요하면 전사본을 읽거나 녹음을 들어보세요.</p>
+            </div>
+          </div>
+
+          <div class="lecture-breadcrumb" id="lecture-breadcrumb">
+            <span class="crumb active" id="crumb-course">1. 강좌 선택</span>
+            <span class="crumb-arrow">›</span>
+            <span class="crumb" id="crumb-date">2. 날짜 선택</span>
+            <span class="crumb-arrow">›</span>
+            <span class="crumb" id="crumb-detail">3. 강의 보기</span>
+          </div>
+
+          <!-- Step 1: Course Grid -->
+          <div id="lecture-course-step" class="lecture-step">
+            <div id="lecture-course-grid" class="lecture-course-grid"></div>
+          </div>
+
+          <!-- Step 2: Date List -->
+          <div id="lecture-date-step" class="lecture-step" style="display: none;">
+            <button type="button" class="btn btn-secondary back-btn" onclick="showLectureCourseStep()">← 강좌 다시 선택</button>
+            <h3 id="lecture-date-course-title" class="lecture-step-title"></h3>
+            <div id="lecture-date-list" class="lecture-date-list"></div>
+          </div>
+
+          <!-- Step 3: Lecture Detail (개요 / 전사본 / 녹음듣기) -->
+          <div id="lecture-detail-step" class="lecture-step" style="display: none;">
+            <button type="button" class="btn btn-secondary back-btn" onclick="showLectureDateStep()">← 날짜 다시 선택</button>
+            <div id="lecture-detail-header"></div>
+            <div class="lecture-view-toggle view-toggle" role="group" aria-label="강의 보기 방식 전환">
+              <button type="button" id="lecture-view-btn-overview" class="view-toggle-btn active" onclick="setLectureDetailView('overview')">강의 내용</button>
+              <button type="button" id="lecture-view-btn-articles" class="view-toggle-btn" onclick="setLectureDetailView('articles')">심화 아티클</button>
+              <button type="button" id="lecture-view-btn-transcript" class="view-toggle-btn" onclick="setLectureDetailView('transcript')">전사본</button>
+              <button type="button" id="lecture-view-btn-audio" class="view-toggle-btn" onclick="setLectureDetailView('audio')">녹음</button>
+            </div>
+            <div id="lecture-detail-content" class="lecture-detail-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB 1-2: UPLOAD & LIVE RECORD -->
+      <section id="subpanel-lectures-upload" class="sub-panel">
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">강좌 선택 및 녹음 업로드</h2>
+              <p class="card-subtitle">핸드폰 기존 녹음 파일들을 과목별로 묶어 올리거나, 지금 바로 강의를 녹음해 즉시 업로드하세요.</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="course-input">강좌명 (폴더 자동 분류)</label>
+              <input id="course-input" type="text" class="input-field" placeholder="예: 삼킴재활, 일상생활활동 (비워두면 AI가 자동 추론)" />
+              <div id="course-chips-container" class="course-chips"></div>
+            </div>
+            <div class="form-group">
+              <label for="date-input">녹음/강의 일자</label>
+              <input id="date-input" type="date" class="input-field" />
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 18px;">
+            <label for="new-course-add">자주 듣는 강좌 빠른 추가</label>
+            <div style="display: flex; gap: 8px;">
+              <input id="new-course-add" type="text" class="input-field" placeholder="새 강좌명 입력 후 추가 버튼 클릭" />
+              <button id="add-course-btn" type="button" class="btn btn-secondary" onclick="addSavedCourse()">+ 강좌 등록</button>
+            </div>
+          </div>
+
+          <div class="upload-split">
+            <div id="file-dropzone" class="dropzone" onclick="document.getElementById('file-input').click()">
+              <div class="dropzone-icon"></div>
+              <div class="dropzone-title">갤럭시 기존 녹음 파일 선택 (다중 선택 가능)</div>
+              <div class="dropzone-hint">삼성 음성 녹음(.m4a), .mp3, .wav, .aac, .ogg 등 여러 파일을 한 번에 선택하세요</div>
+              <input id="file-input" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.flac,.3gp,.amr,.webm,.mp4" multiple style="display: none;" onchange="handleFileSelect(event)" />
+            </div>
+
+            <div class="recorder-box">
+              <div class="record-timer" id="record-timer">00:00:00</div>
+              <div class="record-status" id="record-status">강의실에서 바로 녹음 후 종료 즉시 업로드</div>
+              <div style="display: flex; gap: 10px; width: 100%; justify-content: center;">
+                <button id="btn-start-record" type="button" class="btn btn-primary" onclick="toggleRecording()">
+                  실시간 녹음 시작
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="upload-queue-section" style="display: none; margin-top: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+              <h3 style="font-size: 0.96rem; font-weight: 700;">업로드 대기열 (<span id="queue-count">0</span>개 파일)</h3>
+              <div style="display: flex; gap: 8px;">
+                <button id="btn-clear-queue" type="button" class="btn btn-secondary" onclick="clearQueue()">목록 비우기</button>
+                <button id="btn-start-upload" type="button" class="btn btn-primary" onclick="uploadAllQueued()">GitHub 즉시 업로드 & AI 분석 시작</button>
+              </div>
+            </div>
+            <div id="queue-list" class="queue-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB 1-3: PDF 대조 학습 (학습 워크스페이스 study.html 입구) -->
+      <section id="subpanel-lectures-pdf" class="sub-panel">
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>PDF 대조 학습</h2>
+              <p class="card-subtitle">강의자료 PDF와 전사본을 나란히 놓고, 슬라이드마다 교수님이 설명한 부분으로 바로 이동해요.</p>
+            </div>
+          </div>
+          <div class="pdf-hub">
+            <a class="btn btn-primary pdf-hub-open" href="study.html">학습 워크스페이스 열기</a>
+            <div id="pdf-hub-status" class="pdf-hub-status">Drive 강의자료를 확인하는 중…</div>
+            <div id="pdf-hub-courses" class="pdf-hub-courses"></div>
+            <details class="pdf-hub-help">
+              <summary>Drive에 PDF 올리는 방법</summary>
+              <ol>
+                <li>녹음을 올리는 Google Drive 공유 폴더 안에 <code>pdf</code> 폴더를 만들고, 그 안에 과목 이름으로 폴더를 만들어요. 예: <code>pdf/삼킴재활/</code></li>
+                <li>강의자료 PDF를 과목 폴더에 넣어요. 파일 이름에 <code>12주차</code>나 <code>2026-12-01</code>처럼 주차나 날짜가 있으면 해당 강의와 자동으로 짝지어져요.</li>
+                <li>15분 안에 목록에 나타나요. PDF 파일은 GitHub에 올라가지 않고, 볼 때마다 Drive에서 바로 불러와요.</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         SECTION 2: 태스크보드 (TASK BOARD)
+         ====================================================================== -->
+    <div id="section-tasks" class="primary-section active">
+      <nav class="nav-sub" role="tablist">
+        <button id="subtab-tasks-calendar-btn" class="tab-btn active" role="tab" onclick="switchSub('tasks','calendar')">
+          <svg class="ic" aria-hidden="true"><use href="#i-calendar-days"/></svg>할 일 달력
+        </button>
+        <button id="subtab-tasks-practicum-btn" class="tab-btn" role="tab" onclick="switchSub('tasks','practicum')">
+          <svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg>학과·실습지
+        </button>
+      </nav>
+
+      <!-- SUB 2-1: TASK CALENDAR (+ KANBAN/LIST TOGGLE) -->
+      <section id="subpanel-tasks-calendar" class="sub-panel active">
+        <!-- 오늘의 포커스 -->
+        <section class="focus-hero" id="focus-hero" data-tone="loading" aria-label="오늘의 포커스">
+          <canvas class="focus-canvas" id="focus-canvas" aria-hidden="true"></canvas>
+          <div class="focus-veil" aria-hidden="true"></div>
+          <div class="focus-copy">
+            <div class="focus-date" id="focus-date"></div>
+            <div class="focus-count" id="focus-count">–</div>
+            <div class="focus-label" id="focus-label">다음 마감</div>
+            <div class="focus-title" id="focus-title">불러오는 중</div>
+            <div class="focus-foot" id="focus-foot"></div>
+          </div>
+          <div class="focus-stage" aria-hidden="true">
+            <div class="focus-ring"></div>
+            <div class="focus-sheet" id="focus-sheet">
+              <div class="sheet-clip"></div>
+              <ul class="sheet-list" id="focus-sheet-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI Summary -->
+        <section class="kpi-grid" aria-label="태스크 요약 지표">
+          <div class="kpi-card">
+            <div class="kpi-label">할 일</div>
+            <div class="kpi-value" id="kpi-remaining">0</div>
+            <div class="kpi-sub" id="kpi-total-sub">전체 0건 중</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg>마감 임박</div>
+            <div class="kpi-value danger" id="kpi-urgent">0</div>
+            <div class="kpi-sub" id="kpi-urgent-sub">D-3 이내 또는 기한 지남</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">출처별 현황</div>
+            <div class="kpi-value" id="kpi-sources-count" style="font-size: 1.05rem; margin-top: 4px;"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>0<svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg>0<svg class="ic" aria-hidden="true"><use href="#i-graduation-cap"/></svg>0</div>
+            <div class="kpi-sub">강의 · 카카오톡 · 사이버캠퍼스</div>
+          </div>
+
+        </section>
+
+        <!-- Pending Local Status Sync Banner -->
+        <div id="pending-sync-banner" class="sync-banner" style="display: none;">
+          <div>
+            <strong>저장되지 않은 상태 변경 <span id="pending-sync-count">0</span>건</strong>
+            <span style="color: var(--text-secondary); margin-left: 6px;">현재 기기에는 반영되었으며, GitHub에 저장하면 모든 기기에서 동기화됩니다.</span>
+          </div>
+          <button id="btn-sync-status-github" type="button" class="btn btn-primary" onclick="syncStatusUpdatesToGitHub()">
+            변경사항 GitHub에 저장
+          </button>
+        </div>
+
+        <section class="surface-card">
+          <div class="card-header">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary" onclick="toggleQuickAddForm()">할 일 추가</button>
+            </div>
+          </div>
+
+          <!-- Inline Quick Add Task Form -->
+          <div id="quick-add-box" class="step-box" style="display: none; margin-bottom: 18px;">
+            <h3>새 할 일 직접 추가</h3>
+            <div class="form-grid" style="margin-top: 10px;">
+              <div class="form-group">
+                <label for="qa-title">할 일 제목 *</label>
+                <input id="qa-title" type="text" class="input-field" placeholder="예: 삼킴재활 케이스 보고서 제출" />
+              </div>
+              <div class="form-group">
+                <label for="qa-course">과목</label>
+                <select id="qa-course" class="select-field"></select>
+              </div>
+              <div class="form-group">
+                <label for="qa-source">출처</label>
+                <select id="qa-source" class="select-field">
+                  <option value="manual">직접 추가</option>
+                  <option value="kakao">카카오톡 단톡방</option>
+                  <option value="cybercampus">사이버캠퍼스</option>
+                  <option value="lecture">강의 녹음</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="qa-category">분류</label>
+                <select id="qa-category" class="select-field">
+                  <option value="과제">과제</option>
+                  <option value="시험">시험</option>
+                  <option value="퀴즈">퀴즈</option>
+                  <option value="발표">발표</option>
+                  <option value="온라인강의">온라인강의</option>
+                  <option value="조별활동">조별활동</option>
+                  <option value="실습">실습</option>
+                  <option value="일정">일정</option>
+                  <option value="준비물">준비물</option>
+                  <option value="공지/행정">공지/행정</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="qa-area">구분</label>
+                <select id="qa-area" class="select-field">
+                  <option value="">자동 분류</option>
+                  <option value="학과">학과</option>
+                  <option value="동의병원">동의병원</option>
+                  <option value="대구산재병원">대구산재병원</option>
+                  <option value="실습지">기타 실습지</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="qa-priority">중요도</label>
+                <select id="qa-priority" class="select-field">
+                  <option value="높음">높음</option>
+                  <option value="보통" selected>보통</option>
+                  <option value="낮음">낮음</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="qa-due-date">마감 날짜</label>
+                <input id="qa-due-date" type="date" class="input-field" />
+              </div>
+              <div class="form-group">
+                <label for="qa-due-time">마감 시각</label>
+                <input id="qa-due-time" type="time" class="input-field" value="23:59" />
+              </div>
+              <div class="form-group">
+                <label for="qa-url">관련 링크 (선택)</label>
+                <input id="qa-url" type="url" class="input-field" placeholder="https://lms.kosin.ac.kr/..." />
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label for="qa-details">세부 내용 (선택)</label>
+              <input id="qa-details" type="text" class="input-field" placeholder="제출 양식, 준비물, 분량 등" />
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-primary" onclick="submitQuickAddTask()">태스크보드에 등록</button>
+              <button type="button" class="btn btn-secondary" onclick="toggleQuickAddForm()">닫기</button>
+            </div>
+            <p id="qa-feedback" class="feedback-msg"></p>
+          </div>
+
+          <!-- Filters & View Switcher -->
+          <div class="board-toolbar">
+            <div class="filter-row">
+              <div class="source-filter-chips" id="source-filter-chips">
+                <button type="button" class="filter-chip active" data-source="all" onclick="setSourceFilter('all')">전체</button>
+                <button type="button" class="filter-chip" data-source="kakao" onclick="setSourceFilter('kakao')"><svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg>카카오톡</button>
+                <button type="button" class="filter-chip" data-source="cybercampus" onclick="setSourceFilter('cybercampus')"><svg class="ic" aria-hidden="true"><use href="#i-graduation-cap"/></svg>사이버캠퍼스</button>
+                <button type="button" class="filter-chip" data-source="lecture" onclick="setSourceFilter('lecture')"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>강의 녹음</button>
+                <button type="button" class="filter-chip" data-source="manual" onclick="setSourceFilter('manual')"><svg class="ic" aria-hidden="true"><use href="#i-pencil-line"/></svg>직접 추가</button>
+              </div>
+
+              <div class="view-toggle" role="group" aria-label="보기 방식 전환">
+                <button id="view-btn-calendar" type="button" class="view-toggle-btn active" onclick="setBoardView('calendar')"><svg class="ic" aria-hidden="true"><use href="#i-calendar-days"/></svg>달력</button>
+                <button id="view-btn-list" type="button" class="view-toggle-btn" onclick="setBoardView('list')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>리스트</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- 날짜가 확실하지 않은 할 일 (카톡·강의에서 마감일이 언급되지 않은 것) -->
+          <div id="undated-tasks" class="undated-panel"></div>
+
+          <!-- Calendar Render Target -->
+          <div id="task-calendar-container"></div>
+          <!-- Kanban/List Render Target -->
+          <div id="tasks-container" style="display: none;"></div>
+        </section>
+      </section>
+
+      <!-- SUB 2-2: PRACTICUM (실습) -->
+      <section id="subpanel-tasks-practicum" class="sub-panel">
+        <section class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">학과 · 실습지</h2>
+              <p class="card-subtitle">학과와 실습기관의 공지·일정·준비물을 따로 모아 봅니다.</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input id="practicum-search" type="search" class="compact-input" placeholder="검색" oninput="renderPracticumBoard()" />
+              <button type="button" class="btn btn-secondary" onclick="switchTab('dashboard'); toggleQuickAddForm();">+ 추가</button>
+            </div>
+          </div>
+          <div class="source-filter-chips" id="area-filter-chips" role="group" aria-label="학과 또는 실습지 선택">
+            <button type="button" class="filter-chip active" data-area="학과" onclick="setPracticumArea('학과')"><svg class="ic" aria-hidden="true"><use href="#i-graduation-cap"/></svg>학과 <span class="area-count" id="area-count-학과">0</span></button>
+            <button type="button" class="filter-chip" data-area="동의병원" onclick="setPracticumArea('동의병원')"><svg class="ic" aria-hidden="true"><use href="#i-hospital"/></svg>동의병원 <span class="area-count" id="area-count-동의병원">0</span></button>
+            <button type="button" class="filter-chip" data-area="대구산재병원" onclick="setPracticumArea('대구산재병원')"><svg class="ic" aria-hidden="true"><use href="#i-hospital"/></svg>대구산재병원 <span class="area-count" id="area-count-대구산재병원">0</span></button>
+            <button type="button" class="filter-chip" data-area="실습지" onclick="setPracticumArea('실습지')" hidden><svg class="ic" aria-hidden="true"><use href="#i-hospital"/></svg>기타 실습지 <span class="area-count" id="area-count-실습지">0</span></button>
+          </div>
+          <div id="practicum-summary" class="practicum-summary"></div>
+          <div id="practicum-calendar" class="practicum-calendar"></div>
+          <div id="practicum-container"></div>
+        </section>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         SECTION 3: 연동 · 설정 (INTEGRATIONS & SETTINGS)
+         ====================================================================== -->
+    <div id="section-settings" class="primary-section">
+      <nav class="nav-sub" role="tablist">
+        <button id="subtab-settings-integrations-btn" class="tab-btn active" role="tab" onclick="switchSub('settings','integrations')">
+          <svg class="ic" aria-hidden="true"><use href="#i-link-2"/></svg>카톡 · 사캠 연동
+        </button>
+        <button id="subtab-settings-automation-btn" class="tab-btn" role="tab" onclick="switchSub('settings','automation')">
+          <svg class="ic" aria-hidden="true"><use href="#i-smartphone"/></svg>캘린더 · 자동화
+        </button>
+        <button id="subtab-settings-connect-btn" class="tab-btn" role="tab" onclick="switchSub('settings','connect')">
+          <svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>연결 설정
+        </button>
+      </nav>
+
+      <!-- SUB 3-1: KAKAOTALK & CYBERCAMPUS INTEGRATIONS -->
+      <section id="subpanel-settings-integrations" class="sub-panel active">
+        <div class="sync-meta-strip" id="sync-meta-strip">
+          <span class="sync-meta-chip">카톡 마지막 동기화: <strong id="meta-kakao-sync">기록 없음</strong></span>
+          <span class="sync-meta-chip">사이버캠퍼스 마지막 동기화: <strong id="meta-lms-sync">기록 없음</strong></span>
+        </div>
+
+        <!-- KAKAOTALK INTEGRATION -->
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">카카오톡 단체 채팅방 연동</h2>
+              <p class="card-subtitle">채팅 원문은 Git 커밋에 저장되지 않고 GitHub Actions 메모리에서 AI로 과제·일정·공지만 정제해 태스크보드, 노션, 삼성 캘린더에 등록합니다.</p>
+            </div>
+            <a href="automation/kakao_macrodroid_template.json" download="LectureRecord_KakaoTalk_MacroDroid.json" class="btn btn-kakao">
+              카톡 알림 MacroDroid 템플릿 다운로드
+            </a>
+          </div>
+
+          <div class="step-list">
+            <!-- Method 1: Instant Paste or .txt Upload -->
+            <div class="step-box">
+              <h3>방법 1. 단톡방 대화 내보내기(.txt) 업로드 또는 공지 텍스트 붙여넣기</h3>
+              <div class="form-grid" style="margin-top: 10px;">
+                <div class="form-group">
+                  <label for="kakao-room-input">단톡방 이름</label>
+                  <input id="kakao-room-input" type="text" class="input-field" placeholder="예: 작업치료 3학년 공지방, 삼킴재활 2조" />
+                </div>
+                <div class="form-group">
+                  <label for="kakao-course-select">기본 과목 (선택 — 비우면 AI가 자동 분류)</label>
+                  <select id="kakao-course-select" class="select-field"></select>
+                </div>
+                <div class="form-group">
+                  <label for="kakao-recent-days">분석 기간 (.txt 내보내기 시)</label>
+                  <select id="kakao-recent-days" class="select-field">
+                    <option value="7">최근 7일</option>
+                    <option value="14">최근 14일</option>
+                    <option value="21" selected>최근 21일</option>
+                    <option value="45">최근 45일</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label for="kakao-file-input">카카오톡 대화 내보내기 파일 선택 (.txt)</label>
+                <input id="kakao-file-input" type="file" accept=".txt,text/plain" class="input-field" onchange="handleKakaoFileLoad(event)" />
+              </div>
+
+              <div class="form-group" style="margin-bottom: 12px;">
+                <label for="kakao-text-input">또는 단톡방 공지/대화 내용 직접 붙여넣기</label>
+                <textarea id="kakao-text-input" class="textarea-field" placeholder="예: [공지] 여러분 이번 주 금요일 18시까지 지역사회재활 사업계획서 초안 사이버캠퍼스에 제출입니다!"></textarea>
+              </div>
+
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button id="btn-send-kakao" type="button" class="btn btn-kakao" onclick="sendKakaoToTaskboard()">
+                  AI 과제 추출 & 태스크보드 등록
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="clearKakaoForm()">지우기</button>
+              </div>
+              <p id="kakao-feedback" class="feedback-msg"></p>
+            </div>
+
+            <!-- Method 2: MessengerBot R Periodic Background Batch Bot (Recommended) -->
+            <div class="step-box">
+              <h3>방법 2. 카톡 봇(메신저봇R)으로 지정된 방 채팅 내용을 주기적(30분) 일괄 업로드 (추천 · 무음)</h3>
+              <p>단톡방에 답장/알림을 보내지 않고, 지정한 방(<code>TARGET_ROOMS</code>)의 대화를 백그라운드에서 모았다가 <strong>30분마다 한 번에</strong> 태스크보드로 올립니다. 여러 줄로 나뉜 공지도 문맥을 유지한 채 정확하게 추출합니다.</p>
+              <ol>
+                <li>갤럭시에 <strong>메신저봇R (MessengerBot R)</strong> 설치 후 알림 접근 권한 &amp; 배터리 최적화 예외 허용</li>
+                <li>아래 봇 스크립트를 다운로드해 새 봇에 붙여넣고 상단 <code>GITHUB_PAT</code>, <code>TARGET_ROOMS</code>, <code>SYNC_INTERVAL_MINUTES</code>만 수정 후 활성화</li>
+                <li>대상 단톡방의 카톡 알림은 켜두되 소리/진동은 무음으로 두면 백그라운드에서 자동 수집됩니다.</li>
+              </ol>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+                <a href="automation/messengerbot_r_kakao_sync.js" download="messengerbot_r_kakao_sync.js" class="btn btn-kakao">
+                  메신저봇R 주기적 수집 스크립트 다운로드 (.js)
+                </a>
+                <a href="automation/messengerbot_r_kakao_sync.js" target="_blank" rel="noopener" class="btn btn-secondary">
+                  스크립트 코드 보기
+                </a>
+              </div>
+            </div>
+
+            <!-- Method 3: Galaxy MacroDroid Auto Notification Capture -->
+            <div class="step-box">
+              <h3>방법 3. MacroDroid 또는 Google Drive(kakao/ 폴더) 연동</h3>
+              <p>메신저봇R 대신 <strong>MacroDroid</strong>를 쓰거나, 기존 공유 Google Drive 폴더 안에 <code>kakao</code> 폴더를 만들어 <code>.txt</code> 대화 내보내기 파일을 넣어두어도 30분마다 자동 분석됩니다.</p>
+              <div class="code-copy-box">
+                <span id="kakao-dispatch-url">https://api.github.com/repos/dacn3411-cpu/lecturerecord/dispatches</span>
+                <button type="button" class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.76rem;" onclick="copyTextById('kakao-dispatch-url')">URL 복사</button>
+              </div>
+              <div class="code-copy-box">
+                <code id="kakao-macrodroid-body">{"event_type":"kakao_message","client_payload":{"room":"[not_title]","sender":"[not_subtext]","message":"[not_text]"}}</code>
+                <button type="button" class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.76rem;" onclick="copyTextById('kakao-macrodroid-body')">Body 복사</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CYBERCAMPUS INTEGRATION -->
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">고신대학교 사이버캠퍼스 (lms.kosin.ac.kr) 연동</h2>
+              <p class="card-subtitle">자동 크롤링(30분 주기)과 브라우저 원클릭 북마클릿 두 가지 방식을 모두 지원합니다.</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <a href="https://lms.kosin.ac.kr" target="_blank" rel="noopener" class="btn btn-secondary">사이버캠퍼스 열기</a>
+              <button id="btn-trigger-lms-sync" type="button" class="btn btn-lms" onclick="triggerCyberCampusWorkflow()">
+                지금 자동 동기화 실행
+              </button>
+            </div>
+          </div>
+
+          <div class="step-list">
+            <!-- Method 1: One-Click Bookmarklet -->
+            <div class="step-box">
+              <h3>방법 1. 브라우저 원클릭 동기화 북마클릿 (비밀번호 저장 불필요 · 100% 동작 보장)</h3>
+              <p>Chrome/Edge 북마크바에 아래 버튼을 끌어다 놓은 뒤, <strong>사이버캠퍼스(lms.kosin.ac.kr)에 로그인한 화면에서 버튼만 한 번 클릭</strong>하세요. 2차 인증이나 보안문자가 있어도 문제없이 과제·동영상·공지를 태스크보드로 보냅니다.</p>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+                <a id="lms-bookmarklet-link" href="#" class="bookmarklet-pill" onclick="handleBookmarkletPreviewClick(event)">
+                  사캠 → 태스크보드 동기화
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="copyBookmarkletCode()">북마클릿 코드 복사 (모바일/수동 등록용)</button>
+              </div>
+              <p id="bookmarklet-status" style="margin-top: 8px; font-size: 0.8rem; color: var(--text-muted);"></p>
+            </div>
+
+            <!-- Method 2: Direct Paste for Mobile -->
+            <div class="step-box">
+              <h3>방법 2. 사이버캠퍼스 화면 텍스트 붙여넣기 (모바일 간편 동기화)</h3>
+              <div class="form-group" style="margin-top: 8px; margin-bottom: 10px;">
+                <label for="lms-text-input">사이버캠퍼스 대시보드 · 할 일 목록 · 과제 공지 복사 붙여넣기</label>
+                <textarea id="lms-text-input" class="textarea-field" placeholder="사이버캠퍼스의 '예정된 활동', '과제 목록', '강의실 공지사항' 텍스트를 그대로 붙여넣으세요."></textarea>
+              </div>
+              <button id="btn-send-lms-text" type="button" class="btn btn-lms" onclick="sendCyberCampusTextToTaskboard()">
+                사이버캠퍼스 일정 AI 추출 & 등록
+              </button>
+              <p id="lms-feedback" class="feedback-msg"></p>
+            </div>
+
+            <!-- Method 3: GitHub Actions 30-min Auto Crawl -->
+            <div class="step-box">
+              <h3>방법 3. GitHub Actions 30분 주기 무인 자동 수집 설정</h3>
+              <p>GitHub 저장소 <strong>Settings → Secrets and variables → Actions</strong>에 아래 Secret 중 하나를 등록하면 30분마다 자동으로 사이버캠퍼스 과제를 가져옵니다.</p>
+              <ul>
+                <li><strong>추천 A (가장 안정적)</strong>: <code>LMS_ICAL_URL</code> — 사이버캠퍼스 캘린더 → <em>캘린더 내보내기(URL 받기)</em> 주소 등록 (비밀번호 불필요)</li>
+                <li><strong>추천 B (자동 로그인)</strong>: <code>LMS_USER_ID</code> (학번) + <code>LMS_USER_PW</code> (비밀번호) 등록 (기본 주소 <code>https://lms.kosin.ac.kr</code>, 변경 시 <code>LMS_BASE_URL</code> 추가)</li>
+                <li><strong>옵션 C (세션 쿠키)</strong>: 2차 인증 환경이라면 브라우저 쿠키를 <code>LMS_SESSION_COOKIE</code>에 등록</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB 3-2: GALAXY AUTOMATION & SAMSUNG CALENDAR SYNC -->
+      <section id="subpanel-settings-automation" class="sub-panel">
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">삼성 캘린더(Samsung Calendar) 통합 알림 연동</h2>
+              <p class="card-subtitle">강의 녹음 · 카카오톡 단톡방 · 사이버캠퍼스에서 모인 모든 마감일을 갤럭시 삼성 캘린더 알림(1일 전, 2시간 전)으로 받으세요.</p>
+            </div>
+          </div>
+
+          <div class="step-list">
+            <div class="step-box">
+              <h3>방법 A. 원클릭 iCal(.ics) 캘린더 구독 (가장 간편 · 1분 완성)</h3>
+              <p>아래 캘린더 구독 주소를 복사하여 <strong>구글 캘린더 웹(calendar.google.com) → 다른 캘린더(+) → URL로 추가</strong>에 등록하세요. 갤럭시 <strong>삼성 캘린더 앱</strong>이 구글 계정과 연동되어 모든 과제/시험 알림이 자동으로 울립니다.</p>
+              <div class="code-copy-box">
+                <span id="ics-url-display">구독 주소를 불러오는 중...</span>
+                <button type="button" class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.76rem;" onclick="copyTextById('ics-url-display')">복사</button>
+              </div>
+              <div style="margin-top: 10px;">
+                <a id="ics-download-link" href="#" download="lecturerecord_calendar.ics" class="btn btn-secondary" style="font-size: 0.82rem;">현재 .ics 파일 직접 다운로드</a>
+              </div>
+            </div>
+
+            <div class="step-box">
+              <h3>방법 B. 실시간 구글/삼성 캘린더 다이렉트 Push 연동 (선택사항)</h3>
+              <p>GitHub Secrets에 <code>GOOGLE_SERVICE_ACCOUNT_JSON</code>과 <code>GOOGLE_CALENDAR_ID</code>를 추가하면 강의 분석·카톡 공지·사이버캠퍼스 동기화 완료 <strong>즉시</strong> 구글/삼성 캘린더에 일정이 등록됩니다.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">갤럭시 녹음 무인 업로드 설정 (MacroDroid)</h2>
+              <p class="card-subtitle">삼성 음성 녹음 앱에서 녹음 정지 버튼을 누르는 순간 자동으로 GitHub에 업로드되어 분석이 시작됩니다.</p>
+            </div>
+            <a href="automation/galaxy_macrodroid_template.json" download="LectureRecord_Galaxy_AutoUpload.json" class="btn btn-primary">
+              녹음 MacroDroid 설정 파일 다운로드
+            </a>
+          </div>
+
+          <div class="step-list">
+            <div class="step-box">
+              <h3>1단계: 갤럭시 음성 녹음 폴더 경로 확인</h3>
+              <p>기본 저장 경로는 <code>/storage/emulated/0/Recordings/Voice Recorder/</code> 입니다. 파일명에 과목명을 적지 않고 <code>음성 001.m4a</code> 그대로 올려도 AI가 강의 내용을 듣고 과목명을 자동 분류합니다.</p>
+            </div>
+            <div class="step-box">
+              <h3>2단계: FolderSync(Google Drive) 또는 MacroDroid 연동</h3>
+              <p>공유 Google Drive 폴더에 녹음이 올라오면 15분마다 자동 분석되며, 같은 Drive 폴더 안에 <code>kakao/</code> 폴더를 만들어 단톡방 <code>.txt</code>를 넣으면 카톡 일정도 30분마다 함께 분석됩니다.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB 3-3: GITHUB & SECRETS SETTINGS -->
+      <section id="subpanel-settings-connect" class="sub-panel">
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">웹 태스크보드 & 업로더 연결 설정</h2>
+              <p class="card-subtitle">입력하신 GitHub 토큰은 외부 서버로 전송되지 않으며, 오직 현재 기기 브라우저(LocalStorage)에만 저장됩니다.</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="setting-owner">GitHub 아이디 (Owner)</label>
+              <input id="setting-owner" type="text" class="input-field" value="dacn3411-cpu" />
+            </div>
+            <div class="form-group">
+              <label for="setting-repo">저장소 이름 (Repository)</label>
+              <input id="setting-repo" type="text" class="input-field" value="lecturerecord" />
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 18px;">
+            <label for="setting-token">GitHub Personal Access Token (Contents + Actions 권한)</label>
+            <input id="setting-token" type="password" class="input-field" placeholder="ghp_... 또는 github_pat_..." />
+            <p style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">
+              발급 방법: GitHub Settings → Developer settings → Fine-grained tokens → <code>dacn3411-cpu/lecturerecord</code> 선택 → <strong>Contents: Read and write</strong>, <strong>Actions: Read and write</strong> 허용 (카톡·사이버캠퍼스 즉시 전송과 북마클릿에 사용됩니다)
+            </p>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="btn-save-settings" type="button" class="btn btn-primary" onclick="saveSettings()">설정 저장</button>
+            <button id="btn-test-connection" type="button" class="btn btn-secondary" onclick="testGitHubConnection()">연결 테스트</button>
+          </div>
+          <p id="settings-feedback" class="feedback-msg"></p>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">GitHub Actions Secrets 안내 (AI · 노션 · 카톡 · 사이버캠퍼스)</h2>
+              <p class="card-subtitle">GitHub 저장소 <strong>Settings → Secrets and variables → Actions</strong>에서 설정하세요.</p>
+            </div>
+          </div>
+
+          <div class="step-list">
+            <div class="step-box">
+              <h3>1. 기본 필수 Secrets</h3>
+              <ul>
+                <li><code>GEMINI_API_KEY</code> — Google AI Studio 무료 키 (강의·카톡·사이버캠퍼스 AI 분석)</li>
+                <li><code>NOTION_TOKEN</code>, <code>NOTION_PARENT_PAGE_ID</code>, <code>NOTION_TASK_DB_ID</code> — 노션 노트 & 통합 태스크 DB 기록</li>
+              </ul>
+            </div>
+            <div class="step-box">
+              <h3>2. 카카오톡 단톡방 연동 Secrets (선택)</h3>
+              <ul>
+                <li><code>KAKAO_ALLOWED_ROOMS</code> — 허용할 단톡방 이름 키워드 쉼표 구분 (예: <code>3학년,공지,작업치료</code>). 비워두면 전송된 모든 방 처리</li>
+              </ul>
+            </div>
+            <div class="step-box">
+              <h3>3. 고신대 사이버캠퍼스 자동 수집 Secrets (선택)</h3>
+              <ul>
+                <li><code>LMS_ICAL_URL</code> — 사이버캠퍼스 캘린더 구독(.ics) 링크 (비밀번호 없이 가장 안전)</li>
+                <li><code>LMS_USER_ID</code> / <code>LMS_USER_PW</code> — 사이버캠퍼스 자동 로그인용 학번·비밀번호</li>
+                <li><code>LMS_BASE_URL</code> — 기본값 <code>https://lms.kosin.ac.kr</code> (다른 URL일 때만 설정)</li>
+                <li><code>LMS_SESSION_COOKIE</code> — 2차 인증 환경에서 수동 세션 쿠키 사용 시</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261203p"></script>
+</body>
+</html>

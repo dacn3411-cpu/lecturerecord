@@ -1,0 +1,5 @@
+# Cloudflare Workers Builds 가 이 저장소에서 자동 배포할 때 읽는 설정 (비밀값 없음).
+# Cloudflare 에서 이 저장소를 연결할 때 Root directory 를 `worker` 로 지정합니다.
+name = "lr-drive"
+main = "drive-proxy.js"
+compatibility_date = "2026-11-01"

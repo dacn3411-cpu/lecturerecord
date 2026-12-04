@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "docs/index.css"
+        ],
+        "createdAt": "2026-12-03T09:18:12.390Z",
+        "reason": "Agent: left-border accents are semantic source/priority color-coding (.task-item.source-kakao etc.) and callout-box convention (emphasis/term/notes box), not decorative tabs"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "docs/index.css"
+        ],
+        "createdAt": "2026-12-03T09:18:12.396Z",
+        "reason": "Agent: .primary-tab-btn radius is top-only (binder-tab shape); accent sits on the flat bottom edge, no corner clash"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-03T09:38:35.428Z",
+        "reason": "User explicitly asked for a brighter/light screen (사용자가 '밝은 화면' 요청); app's existing signature devices (binder-tab nav, index-card fold corner, bookmark ribbon) are a literal paper/index-card metaphor where a cream page background is content-justified, not the generic terracotta+serif SaaS tell"
+      }
+    ]
+  }
+}

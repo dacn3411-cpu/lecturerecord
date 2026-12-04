@@ -1,0 +1,94 @@
+# 데이터(노트·전사본·강의 목록·캘린더)는 비공개 저장소 lecturerecord-data 에 있습니다 (scripts/ci/data_repo.sh).
+# 이 저장소는 공개라 Actions 로그를 누구나 볼 수 있으므로, 입력은 이벤트 파일에서 읽고 출력은 비공개 저장소 logs/ 에만 남깁니다.
+name: Analyze Lecture Recording
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      file_path:
+        description: '분석할 녹음 파일 경로 (비워두면 recordings/ 내 미처리 파일 전체 분석)'
+        required: false
+        default: ''
+      course_name:
+        description: '강좌명 강제 지정 (선택사항)'
+        required: false
+        default: ''
+      target_transcript_date:
+        description: '하루치 전사본 완료 처리를 강제 실행할 날짜 (YYYY-MM-DD, 비워두면 자동 감지)'
+        required: false
+        default: ''
+      force_task_cleanup:
+        description: '노션 강의 페이지 만료 할 일 전체 정리를 즉시 강제 실행 (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lecture-analyzer
+  cancel-in-progress: false
+
+jobs:
+  analyze_and_sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Connect Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh setup
+
+      - name: Run Lecture AI Analyzer & Notion/Calendar Sync (Includes FolderSync Google Drive Pull)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_LECTURE_DB_ID: ${{ secrets.NOTION_LECTURE_DB_ID }}
+          NOTION_TASK_DB_ID: ${{ secrets.NOTION_TASK_DB_ID }}
+          NOTION_TASKBOARD_PAGE_ID: ${{ secrets.NOTION_TASKBOARD_PAGE_ID }}
+          NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+          GOOGLE_DRIVE_PDF_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_PDF_FOLDER_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: >-
+          scripts/ci/data_repo.sh run analyze --
+          python scripts/ci/event_env.py
+          TARGET_FILE_PATH=inputs.file_path OVERRIDE_COURSE_NAME=inputs.course_name
+          TARGET_TRANSCRIPT_DATE=inputs.target_transcript_date FORCE_TASK_CLEANUP=inputs.force_task_cleanup
+          -- python scripts/process_recordings.py
+
+      - name: Match Lecture PDFs with Transcripts (교수님 설명 표시)
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PDF_STUDY_MAX: '2'
+        run: scripts/ci/data_repo.sh run pdf_study -- python scripts/pdf_study.py
+
+      - name: Link Textbook Pages with Lectures
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BOOK_STUDY_MAX: '4'
+        run: scripts/ci/data_repo.sh run book_study -- python scripts/book_study.py
+
+      - name: Save to Private Data Repository
+        if: always()
+        run: scripts/ci/data_repo.sh commit "🤖 Auto-analyze lecture recordings & update calendar/notes [skip ci]"

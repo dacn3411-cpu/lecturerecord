@@ -1,0 +1,65 @@
+# 데이터(노트·전사본·강의 목록·캘린더)는 비공개 저장소 lecturerecord-data 에 있습니다 (scripts/ci/data_repo.sh).
+# 이 저장소는 공개라 Actions 로그를 누구나 볼 수 있으므로, 입력은 이벤트 파일에서 읽고 출력은 비공개 저장소 logs/ 에만 남깁니다.
+name: Generate Full Lecture Transcripts
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_filter:
+        description: '특정 과목만 전사할 경우 과목명 입력 (비워두면 전체 과목)'
+        required: false
+        default: ''
+      max_files:
+        description: '한 번에 처리할 최대 강의 수 (0=전체 1개씩 순차 처리, 1=1개만 처리)'
+        required: false
+        default: '0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: transcript-generator
+  cancel-in-progress: false
+
+jobs:
+  generate_transcripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Connect Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh setup
+
+      - name: Generate Full Transcripts from Google Drive Audio
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
+          NOTION_TASK_DB_ID: ${{ secrets.NOTION_TASK_DB_ID }}
+          NOTION_TASKBOARD_PAGE_ID: ${{ secrets.NOTION_TASKBOARD_PAGE_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: >-
+          scripts/ci/data_repo.sh run transcripts --
+          python scripts/ci/event_env.py COURSE_FILTER=inputs.course_filter MAX_FILES=inputs.max_files
+          -- python scripts/generate_transcripts.py
+
+      - name: Save to Private Data Repository
+        if: always()
+        run: scripts/ci/data_repo.sh commit "🤖 Auto-generate full lecture transcripts [skip ci]"

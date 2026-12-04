@@ -1,0 +1,65 @@
+# 데이터(노트·전사본·강의 목록·캘린더)는 비공개 저장소 lecturerecord-data 에 있습니다 (scripts/ci/data_repo.sh).
+# 이 저장소는 공개라 Actions 로그를 누구나 볼 수 있으므로, 입력은 이벤트 파일에서 읽고 출력은 비공개 저장소 logs/ 에만 남깁니다.
+name: Generate Full Lecture Notes & Articles
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_filter:
+        description: '특정 과목만 처리할 경우 과목명 일부 입력 (비워두면 전체)'
+        required: false
+        default: ''
+      max_files:
+        description: '최대 처리 강의 수 (0=전체)'
+        required: false
+        default: '0'
+      mode:
+        description: 'all=전체 정리+심화 아티클, notes=전체 정리만, articles=심화 아티클만'
+        required: false
+        default: 'all'
+      force_regenerate:
+        description: 'true면 이미 만든 정리 노트도 다시 생성'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: full-notes-generator
+  cancel-in-progress: false
+
+jobs:
+  enrich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Connect Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh setup
+
+      - name: Generate Full Notes from Transcripts
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: >-
+          scripts/ci/data_repo.sh run enrich --
+          python scripts/ci/event_env.py
+          COURSE_FILTER=inputs.course_filter MAX_FILES=inputs.max_files
+          FORCE_REGENERATE=inputs.force_regenerate ENRICH_MODE=inputs.mode
+          -- python scripts/enrich_lectures.py
+      - name: Save to Private Data Repository
+        if: always()
+        run: scripts/ci/data_repo.sh commit "🤖 Generate full lecture notes & articles [skip ci]"
