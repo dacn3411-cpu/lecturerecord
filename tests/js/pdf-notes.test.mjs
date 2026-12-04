@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setDriveProxyUrl } from '../../docs/js/drive-pdfs.js';
-import { squashText, pointsForPage, notedPages, timestampToSeconds, audioUrlFor, findQuoteBoxes, loadPdfNotes } from '../../docs/js/pdf-notes.js';
+import { squashText, pointsForPage, notedPages, timestampToSeconds, audioUrlFor, findQuoteBoxes, loadPdfNotes, audioDriveIdForLecture } from '../../docs/js/pdf-notes.js';
 import { parseZipDirectory, extractZipEntry, fetchDrivePdf } from '../../docs/js/drive-pdfs.js';
 import { deflateRawSync } from 'node:zlib';
 
@@ -172,4 +172,21 @@ test('loadDrivePdfIndex drops files the user excluded', async () => {
   const files = [{ id: 'a', name: '11. 치료적 관계형성.pdf' }, { id: 'b', name: '12. 정신작업치료사례.pdf' }];
   const out = await loadDrivePdfIndex('x', async () => ({ ok: true, json: async () => ({ files }) }));
   assert.deepEqual(out.map((f) => f.id), ['a']);
+});
+
+test('audioDriveIdForLecture finds the original recording by file name', () => {
+  const processed = {
+    a1: { name: '사례기반 16.m4a', recorded_date: '2026-12-03' },
+    b2: { name: '신경계 3주차.m4a' },
+  };
+  const cases = [
+    [{ source_file: 'recordings/2026-12-03_사례기반 16.m4a' }, 'a1'],
+    [{ source_file: 'recordings/processed/신경계/2026-11-20_신경계3주차.m4a' }, 'b2'],
+    [{ source_file: 'recordings/2026-12-01_없는 파일.m4a' }, ''],
+    [{}, ''],
+  ];
+  for (const [lecture, expected] of cases) {
+    assert.equal(audioDriveIdForLecture(lecture, processed), expected, lecture.source_file);
+  }
+  assert.equal(audioDriveIdForLecture(cases[0][0], null), '');
 });

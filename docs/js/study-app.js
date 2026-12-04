@@ -12,10 +12,13 @@ import { extractSearchTerms, matchPdfPagesToSegments } from './matcher.js';
 import { createPdfPaneController } from './ui-pdf-pane.js';
 import { createStudyPaneController } from './ui-study-pane.js';
 import { createFlashcardController } from './ui-flashcard.js';
+import { audioDriveIdForLecture } from './pdf-notes.js';
 import { deleteConfirmText, deleteLecture, deleteResultMessage, sendPendingDeletes } from './lecture-delete.js';
 
 const THEME_KEY = 'lr_study_theme';
 const LAST_LECTURE_KEY = 'lr.lastLecture';
+const SIDEBAR_COLLAPSED_KEY = 'lr_study_sidebar_collapsed';
+const MOBILE_QUERY = '(max-width: 768px)';
 
 /**
  * Escape HTML special characters for safe sidebar rendering.
@@ -82,8 +85,12 @@ async function bootstrap() {
   const mobileTabBtns = Array.from(document.querySelectorAll('.mobile-tab-btn[data-pane]'));
   const pdfPaneEl = document.getElementById('pdf-pane');
   const studyPaneEl = document.getElementById('study-pane');
+  const workspaceShell = document.querySelector('.workspace-shell');
+  const lectureAudioBtn = document.getElementById('lecture-audio-btn');
+  const mobileQuery = window.matchMedia(MOBILE_QUERY);
 
   let allLectures = [];
+  let recordingNames = {};
   let pdfNotesIndex = {};
   let activeLecture = null;
   let currentPagesText = [];
@@ -158,10 +165,38 @@ async function bootstrap() {
     });
   }
 
+  /** 모바일: 강의 목록을 화면 위에 띄웁니다. */
   function setSidebarOpen(open) {
     sidebar.classList.toggle('open', open);
     sidebarBackdrop.hidden = !open;
-    sidebarToggleBtn.setAttribute('aria-expanded', String(open));
+    syncSidebarToggle();
+  }
+
+  /** 데스크톱: 강의 목록을 접어 PDF·학습 칸을 넓게 씁니다. */
+  function setSidebarCollapsed(collapsed) {
+    workspaceShell?.classList.toggle('sidebar-collapsed', collapsed);
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+      // 저장 실패는 무시
+    }
+    syncSidebarToggle();
+  }
+
+  function syncSidebarToggle() {
+    const shown = mobileQuery.matches
+      ? sidebar.classList.contains('open')
+      : !workspaceShell?.classList.contains('sidebar-collapsed');
+    sidebarToggleBtn.setAttribute('aria-expanded', String(shown));
+    sidebarToggleBtn.setAttribute('aria-label', shown ? '강의 목록 접기' : '강의 목록 펼치기');
+  }
+
+  /** 오른쪽 탭 줄의 [녹음 듣기]: 이 강의 원본 녹음이 있을 때만 보입니다. */
+  function updateLectureAudioBtn() {
+    if (!lectureAudioBtn) return;
+    const driveId = activeLecture ? audioDriveIdForLecture(activeLecture, recordingNames) : '';
+    lectureAudioBtn.hidden = !driveId;
+    lectureAudioBtn.dataset.driveId = driveId;
   }
 
   function populateCourses(lectures) {
@@ -241,6 +276,7 @@ async function bootstrap() {
     if (deleteLectureBtn) deleteLectureBtn.disabled = false;
     renderLectureList();
     setSidebarOpen(false);
+    updateLectureAudioBtn();
     pdfPane.setLecture(found, { autoOpen: autoOpenPdf });
     await studyPane.setLecture(found, settings);
   }
@@ -272,6 +308,7 @@ async function bootstrap() {
       activeTitleEl.textContent = '강의를 선택하세요';
       activeCourseEl.textContent = '전체';
       if (deleteLectureBtn) deleteLectureBtn.disabled = true;
+      updateLectureAudioBtn();
       renderLectureList();
     }
     const result = await deleteLecture(lec.id, { storage: window.localStorage });
@@ -320,7 +357,23 @@ async function bootstrap() {
   });
 
   sidebarToggleBtn.addEventListener('click', () => {
-    setSidebarOpen(!sidebar.classList.contains('open'));
+    if (mobileQuery.matches) {
+      setSidebarOpen(!sidebar.classList.contains('open'));
+    } else {
+      setSidebarCollapsed(!workspaceShell?.classList.contains('sidebar-collapsed'));
+    }
+  });
+  try {
+    workspaceShell?.classList.toggle('sidebar-collapsed', localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1');
+  } catch {
+    // 저장소를 못 읽으면 펼친 채로 시작
+  }
+  syncSidebarToggle();
+  mobileQuery.addEventListener?.('change', syncSidebarToggle);
+
+  lectureAudioBtn?.addEventListener('click', () => {
+    const ok = pdfPane.playLectureAudio(lectureAudioBtn.dataset.driveId || '');
+    if (!ok) showToast('이 강의 녹음을 찾지 못했어요.');
   });
   sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
   studyPaneEl.addEventListener('click', (e) => {
@@ -394,6 +447,7 @@ async function bootstrap() {
   try {
     const data = await loadLecturesIndex({ url: 'data/lectures.json', store });
     allLectures = await filterDeletedLectures(data.lectures);
+    recordingNames = data.processed_drive_ids || {};
     pdfPane.setDriveFiles(await loadDrivePdfIndex());
     populateCourses(allLectures);
     renderLectureList();
