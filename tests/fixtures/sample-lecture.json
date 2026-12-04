@@ -1,0 +1,14 @@
+{
+  "_comment": "테스트용 예시 강의 (실제 강의 데이터는 비공개 저장소에 있어서 공개 코드 저장소에는 넣지 않습니다)",
+  "id": "sample00lec1",
+  "lecture_title": "삼킴재활 예시 - 구강기와 인두기",
+  "key_terms": [
+    { "term": "중심패턴발생기 (CPG, Central Pattern Generator)", "definition": "뇌줄기에서 삼킴·호흡 같은 리듬 운동을 만드는 신경 회로" },
+    { "term": "상식도괄약근 (UES, Upper Esophageal Sphincter)", "definition": "인두와 식도 경계의 괄약근" },
+    { "term": "후두개 (Epiglottis)", "definition": "삼킬 때 후두 입구를 덮는 연골" }
+  ],
+  "exam_and_emphasis": [
+    "뇌줄기(Brainstem)의 CPG 역할",
+    "구강기(Oral phase)와 인두기의 차이"
+  ]
+}

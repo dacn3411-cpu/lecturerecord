@@ -8,11 +8,10 @@ import { parseTranscriptMarkdown } from '../../docs/js/transcript-parser.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const LECTURES_JSON_PATH = path.join(REPO_ROOT, 'docs/data/lectures.json');
-const SAMPLE_TRANSCRIPT_PATH = path.join(
-  REPO_ROOT,
-  'transcripts/삼킴재활/2026-12-02_삼킴재활 11주차 - 구강기 및 인두기 삼킴의 조절과 신경학적 기전.md'
-);
+// 실제 lectures.json 은 비공개 저장소에 있어서, 같은 형식의 예시 강의로 테스트합니다.
+const SAMPLE_LECTURE_PATH = path.join(REPO_ROOT, 'tests/fixtures/sample-lecture.json');
+// 실제 전사본은 비공개 저장소에 있어서, 같은 형식의 예시 파일로 테스트합니다.
+const SAMPLE_TRANSCRIPT_PATH = path.join(REPO_ROOT, 'tests/fixtures/sample-transcript.md');
 
 test('extractSearchTerms handles null/invalid lecture safely', () => {
   assert.deepEqual(extractSearchTerms(null), []);
@@ -48,10 +47,8 @@ test('extractSearchTerms extracts KO/EN parentheticals and deduplicates by norma
   assert.ok(normalizedSet.has('cpg'));
 });
 
-test('matchPdfPagesToSegments matches real lecture data from lectures.json and transcript', () => {
-  const data = JSON.parse(fs.readFileSync(LECTURES_JSON_PATH, 'utf8'));
-  const lecture = data.lectures.find((l) => l.id === '93e51ed3449a');
-  assert.ok(lecture, 'Expected lecture 93e51ed3449a in lectures.json');
+test('matchPdfPagesToSegments matches lecture terms to transcript (fixture)', () => {
+  const lecture = JSON.parse(fs.readFileSync(SAMPLE_LECTURE_PATH, 'utf8'));
 
   const mdText = fs.readFileSync(SAMPLE_TRANSCRIPT_PATH, 'utf8');
   const { segments } = parseTranscriptMarkdown(mdText);

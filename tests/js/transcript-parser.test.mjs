@@ -7,10 +7,8 @@ import { parseTranscriptMarkdown, parseTimestampSeconds } from '../../docs/js/tr
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const SAMPLE_TRANSCRIPT_PATH = path.join(
-  REPO_ROOT,
-  'transcripts/삼킴재활/2026-12-02_삼킴재활 11주차 - 구강기 및 인두기 삼킴의 조절과 신경학적 기전.md'
-);
+// 실제 전사본은 비공개 저장소에 있어서, 같은 형식의 예시 파일로 테스트합니다.
+const SAMPLE_TRANSCRIPT_PATH = path.join(REPO_ROOT, 'tests/fixtures/sample-transcript.md');
 
 test('parseTimestampSeconds handles MM:SS and HH:MM:SS formats', () => {
   assert.equal(parseTimestampSeconds('00:00'), 0);
@@ -29,16 +27,16 @@ test('parseTranscriptMarkdown handles null, undefined, non-string, and empty inp
   }
 });
 
-test('parseTranscriptMarkdown parses real Korean lecture transcript file', () => {
+test('parseTranscriptMarkdown parses Korean lecture transcript file (fixture)', () => {
   const mdText = fs.readFileSync(SAMPLE_TRANSCRIPT_PATH, 'utf8');
   const { meta, segments } = parseTranscriptMarkdown(mdText);
 
   assert.equal(meta.date, '2026-12-02');
   assert.equal(meta.course, '삼킴재활');
-  assert.equal(meta.title, '삼킴재활 11주차 - 구강기 및 인두기 삼킴의 조절과 신경학적 기전');
-  assert.equal(meta.sourceFile, 'recordings/2026-12-02_삼킴재활 11ㅡ1.m4a');
+  assert.equal(meta.title, '삼킴재활 예시 - 구강기와 인두기');
+  assert.equal(meta.sourceFile, 'recordings/2026-12-02_sample.m4a');
 
-  assert.ok(segments.length > 100, `Expected > 100 segments, got ${segments.length}`);
+  assert.equal(segments.length, 8);
   assert.equal(segments[0].id, 'seg-0');
   assert.equal(segments[0].timestamp, '00:00');
   assert.equal(segments[0].seconds, 0);

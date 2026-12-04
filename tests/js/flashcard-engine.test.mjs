@@ -7,17 +7,16 @@ import { buildDeck, recordReview } from '../../docs/js/flashcard-engine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const LECTURES_JSON_PATH = path.join(REPO_ROOT, 'docs/data/lectures.json');
+// 실제 lectures.json 은 비공개 저장소에 있어서, 같은 형식의 예시 강의로 테스트합니다.
+const SAMPLE_LECTURE_PATH = path.join(REPO_ROOT, 'tests/fixtures/sample-lecture.json');
 
-test('buildDeck builds deterministic cards from real lectures.json entry', () => {
-  const data = JSON.parse(fs.readFileSync(LECTURES_JSON_PATH, 'utf8'));
-  const lecture = data.lectures.find((l) => l.id === '93e51ed3449a');
-  assert.ok(lecture);
+test('buildDeck builds deterministic cards from a lecture entry (fixture)', () => {
+  const lecture = JSON.parse(fs.readFileSync(SAMPLE_LECTURE_PATH, 'utf8'));
 
   const deck = buildDeck(lecture);
   assert.equal(deck.length, lecture.key_terms.length + lecture.exam_and_emphasis.length);
 
-  assert.equal(deck[0].id, '93e51ed3449a:key_term:0');
+  assert.equal(deck[0].id, 'sample00lec1:key_term:0');
   assert.equal(deck[0].category, 'key_term');
   assert.equal(deck[0].front, lecture.key_terms[0].term);
   assert.equal(deck[0].back, lecture.key_terms[0].definition);
@@ -25,7 +24,7 @@ test('buildDeck builds deterministic cards from real lectures.json entry', () =>
   assert.equal(deck[0].reviews, 0);
 
   const firstExam = deck[lecture.key_terms.length];
-  assert.equal(firstExam.id, '93e51ed3449a:exam:0');
+  assert.equal(firstExam.id, 'sample00lec1:exam:0');
   assert.equal(firstExam.category, 'exam');
   assert.equal(firstExam.back, lecture.exam_and_emphasis[0]);
 });
