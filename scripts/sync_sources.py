@@ -91,6 +91,9 @@ NOT_ENROLLED_COURSE_KEYWORDS = [
     "개혁주의사상",
 ]
 
+# 녹음 강의 노트는 남기되, 사이버캠퍼스에서 들어오는 할 일만 받지 않을 과목.
+CYBERCAMPUS_EXCLUDED_COURSES = ["지역사회재활"]
+
 COURSE_ALIASES = {
     "adl": "일상생활활동",
     "일상생활": "일상생활활동",
@@ -244,6 +247,8 @@ def is_enrolled_course_task(task: Dict[str, Any]) -> bool:
     text = " ".join(str(task.get(k, "")) for k in ("course", "title", "details"))
     compact = re.sub(r"\s+", "", text)
     if any(re.sub(r"\s+", "", kw) in compact for kw in NOT_ENROLLED_COURSE_KEYWORDS):
+        return False
+    if any(re.sub(r"\s+", "", kw) in compact for kw in CYBERCAMPUS_EXCLUDED_COURSES):
         return False
     if course in OFFICIAL_COURSES:
         return True
@@ -637,7 +642,7 @@ def extract_tasks_with_gemini(
 [수강 과목 목록 (반드시 아래 중 가장 알맞은 이름으로 분류, 과목 특정이 안 되면 '학과/학교 공지')]
 {courses_str}
 [수강하지 않는 과목 — 이 과목들의 과제·온라인 강의·시험은 절대 추출하지 마세요]
-{", ".join(NOT_ENROLLED_COURSE_KEYWORDS)}, 그 밖에 위 수강 과목 목록에 없는 모든 과목
+{", ".join(NOT_ENROLLED_COURSE_KEYWORDS + CYBERCAMPUS_EXCLUDED_COURSES)}, 그 밖에 위 수강 과목 목록에 없는 모든 과목
 (약어 참고: ADL=일상생활활동, 감인=감각과인지재활, 삼킴/연하=삼킴재활, 아진=장애아동진단 및 평가, 지사재=지역사회재활, 정신/사례기반=사례기반 정신사회작업치료학)
 
 [기준 정보]
@@ -2037,8 +2042,13 @@ def sweep_not_enrolled_from_google_calendar() -> None:
             ).execute()
             for ev in resp.get("items", []):
                 scanned += 1
-                text = f"{ev.get('summary', '')} {ev.get('description', '')}"
-                if not mentions_not_enrolled_course(text):
+                summary = str(ev.get("summary", ""))
+                text = f"{summary} {ev.get('description', '')}"
+                flat_summary = re.sub(r"\s+", "", summary)
+                from_lms = summary.startswith("🏫") and any(
+                    re.sub(r"\s+", "", kw) in flat_summary for kw in CYBERCAMPUS_EXCLUDED_COURSES
+                )
+                if not mentions_not_enrolled_course(text) and not from_lms:
                     continue
                 try:
                     service.events().delete(calendarId=calendar_id, eventId=ev["id"]).execute()
