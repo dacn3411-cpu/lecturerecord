@@ -1197,6 +1197,64 @@ class TestUnifiedTaskMerge(unittest.TestCase):
         self.assertEqual(self.apply_status(state, [{"id": "nope", "status": "deleted"}]), 0)
 
 
+class TestEnrolledCourseFilter(unittest.TestCase):
+    """사이버캠퍼스에서 듣지 않는 과목 태스크를 걸러내는지 실제 예시로 검증."""
+
+    def setUp(self):
+        import ast
+        from typing import Any, Dict, List
+        tree = ast.parse(SYNC_SCRIPT.read_text(encoding="utf-8"))
+        ns = {"re": re, "Any": Any, "Dict": Dict, "List": List}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in (
+                "OFFICIAL_COURSES", "COURSE_ALIASES", "NOT_ENROLLED_COURSE_KEYWORDS",
+            ):
+                exec(compile(ast.Module([node], []), str(SYNC_SCRIPT), "exec"), ns)
+        ns["normalize_course_name"] = _load_function(SYNC_SCRIPT, "normalize_course_name", ns)
+        ns["is_enrolled_course_task"] = _load_function(SYNC_SCRIPT, "is_enrolled_course_task", ns)
+        self.normalize = ns["normalize_course_name"]
+        self.is_enrolled = ns["is_enrolled_course_task"]
+        self.purge = _load_function(SYNC_SCRIPT, "purge_not_enrolled_tasks", ns)
+
+    def test_normalize_course_name_prefix_alias(self):
+        cases = [
+            ("지역사회서번트십", "지역사회서번트십"),
+            ("지역사회재활", "지역사회재활"),
+            ("정신사회작업치료학", "사례기반 정신사회작업치료학"),
+            ("명작의탄생", "명작의 탄생"),
+            ("연하", "삼킴재활"),
+            ("헬라어문법Ⅱ", "헬라어문법Ⅱ"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(self.normalize(raw), expected)
+
+    def test_is_enrolled_course_task(self):
+        cases = [
+            ({"source": "cybercampus", "course": "헬라어문법Ⅱ", "title": "[헬라어문법Ⅱ] 14주차 과제", "category": "과제"}, False),
+            ({"source": "cybercampus", "course": "지역사회재활", "title": "14주차 온라인 강의", "details": "지역사회서번트십 14-1차시", "category": "온라인강의"}, False),
+            ({"source": "cybercampus", "course": "푸드리터러시", "title": "기말 과제", "category": "과제"}, False),
+            ({"source": "cybercampus", "course": "지역사회재활", "title": "[지역사회재활] 14주차 온라인 강의 시청", "category": "온라인강의"}, True),
+            ({"source": "cybercampus", "course": "일상생활활동", "title": "최종보고서 제출", "category": "과제"}, True),
+            ({"source": "cybercampus", "course": "학과/학교 공지", "title": "기말고사 시간표 안내", "category": "공지/행정"}, True),
+            ({"source": "cybercampus", "course": "학과/학교 공지", "title": "14주차 온라인 강의", "category": "온라인강의"}, False),
+            ({"source": "kakao", "course": "헬라어문법Ⅱ", "title": "카톡 공지", "category": "기타"}, True),
+        ]
+        for task, expected in cases:
+            with self.subTest(title=task["title"], course=task["course"]):
+                self.assertEqual(self.is_enrolled(task), expected)
+
+    def test_purge_not_enrolled_tasks(self):
+        state = {"tasks": [
+            {"source": "cybercampus", "course": "세계음악여행", "title": "감상문", "category": "과제"},
+            {"source": "cybercampus", "course": "삼킴재활", "title": "과제 제출", "category": "과제"},
+            {"source": "lecture", "course": "삼킴재활", "title": "복습", "category": "복습/예습"},
+        ]}
+        removed = self.purge(state)
+        self.assertEqual([t["course"] for t in removed], ["세계음악여행"])
+        self.assertEqual(len(state["tasks"]), 2)
+
+
 class TestFullLectureNotes(unittest.TestCase):
     """강의 전체 정리 노트: 전사본 헤더 제거, 저장 경로, 제목 단계 내리기, 프롬프트."""
 

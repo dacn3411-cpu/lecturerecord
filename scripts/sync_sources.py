@@ -78,6 +78,19 @@ OFFICIAL_COURSES = [
     "사례기반 정신사회작업치료학",
 ]
 
+# 같은 사캠 계정에 보이지만 수강하지 않는 과목. 이 이름이 들어간 사캠 할 일은 일정에 넣지 않습니다.
+NOT_ENROLLED_COURSE_KEYWORDS = [
+    "지역사회서번트십",
+    "헬라어문법",
+    "현대문화의 이해",
+    "노화와 의사소통장애",
+    "현대세계와 세계선교",
+    "선교와커뮤니케이션",
+    "푸드리터러시",
+    "세계음악여행",
+    "개혁주의사상",
+]
+
 COURSE_ALIASES = {
     "adl": "일상생활활동",
     "일상생활": "일상생활활동",
@@ -199,12 +212,54 @@ def normalize_course_name(raw_course: str) -> str:
     if not raw_course:
         return "학과/학교 공지"
     cleaned = raw_course.strip()
-    key = re.sub(r"\s+", "", cleaned).lower()
+    text = cleaned.lower()
     for alias_key, official in sorted(COURSE_ALIASES.items(), key=lambda x: len(x[0]), reverse=True):
         alias_norm = re.sub(r"\s+", "", alias_key).lower()
-        if key == alias_norm or key.startswith(alias_norm) or alias_norm in key:
-            return official
+        official_norm = re.sub(r"\s+", "", official).lower()
+        pattern = r"\s*".join(re.escape(ch) for ch in alias_norm)
+        for m in re.finditer(pattern, text):
+            rest = re.sub(r"\s+", "", text[m.end():])
+            # 별칭 바로 뒤에 다른 한글이 붙으면 다른 과목일 수 있음
+            # (예: '지역사회서번트십'은 '지역사회재활'이 아님). 공식 과목명이 이어지는 경우만 인정합니다.
+            if not rest or not re.match(r"[가-힣]", rest):
+                return official
+            pos = official_norm.find(alias_norm)
+            if pos >= 0:
+                tail = official_norm[pos + len(alias_norm):]
+                if tail and rest.startswith(tail[: min(len(tail), 2)]):
+                    return official
     return cleaned
+
+
+def is_enrolled_course_task(task: Dict[str, Any]) -> bool:
+    """사이버캠퍼스 할 일 중 본인이 수강하는 과목(OFFICIAL_COURSES)의 것만 남깁니다.
+
+    사캠은 같은 계정에 보이는 다른 과목(교양 등)의 과제·온라인 강의까지 긁어 오므로,
+    과목이 공식 목록에 없거나, 과목을 못 정한 '학과/학교 공지'인데 내용이 과제·강의 같은 수업 활동이면 뺍니다.
+    카톡·강의 녹음·직접 추가한 할 일은 그대로 둡니다.
+    """
+    if task.get("source") != "cybercampus":
+        return True
+    course = str(task.get("course", "")).strip()
+    text = " ".join(str(task.get(k, "")) for k in ("course", "title", "details"))
+    compact = re.sub(r"\s+", "", text)
+    if any(re.sub(r"\s+", "", kw) in compact for kw in NOT_ENROLLED_COURSE_KEYWORDS):
+        return False
+    if course in OFFICIAL_COURSES:
+        return True
+    if course == "학과/학교 공지":
+        return task.get("category") not in ("과제", "온라인강의", "퀴즈", "시험", "발표", "조별활동")
+    return False
+
+
+def purge_not_enrolled_tasks(state: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """이미 저장된 할 일 중 수강하지 않는 과목의 사캠 할 일을 지우고, 지운 목록을 돌려줍니다."""
+    tasks = state.get("tasks", [])
+    kept = [t for t in tasks if is_enrolled_course_task(t)]
+    removed = [t for t in tasks if not is_enrolled_course_task(t)]
+    if removed:
+        state["tasks"] = kept
+    return removed
 
 
 INBOX_ANALYSIS_VERSION = 2  # 분석 규칙이 바뀌면 올립니다. 0건으로 끝난 대화만 다시 분석합니다.
@@ -581,6 +636,8 @@ def extract_tasks_with_gemini(
 
 [수강 과목 목록 (반드시 아래 중 가장 알맞은 이름으로 분류, 과목 특정이 안 되면 '학과/학교 공지')]
 {courses_str}
+[수강하지 않는 과목 — 이 과목들의 과제·온라인 강의·시험은 절대 추출하지 마세요]
+{", ".join(NOT_ENROLLED_COURSE_KEYWORDS)}, 그 밖에 위 수강 과목 목록에 없는 모든 과목
 (약어 참고: ADL=일상생활활동, 감인=감각과인지재활, 삼킴/연하=삼킴재활, 아진=장애아동진단 및 평가, 지사재=지역사회재활, 정신/사례기반=사례기반 정신사회작업치료학)
 
 [기준 정보]
@@ -1947,6 +2004,114 @@ def push_tasks_to_google_calendar(new_tasks: List[Dict[str, Any]]) -> None:
         print(f"[WARN] Google Calendar 직접 등록 실패: {e}")
 
 
+def remove_tasks_from_google_calendar(tasks: List[Dict[str, Any]]) -> None:
+    """push_tasks_to_google_calendar 가 만든 일정을 제목·날짜로 찾아 지웁니다(설정이 없으면 건너뜀)."""
+    sa_json_str = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+    calendar_id = os.environ.get("GOOGLE_CALENDAR_ID", "").strip()
+    if not sa_json_str or not calendar_id or not tasks:
+        return
+    try:
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(sa_json_str), scopes=["https://www.googleapis.com/auth/calendar"]
+        )
+        service = build("calendar", "v3", credentials=creds)
+        removed = 0
+        for task in tasks:
+            try:
+                day = datetime.strptime(task.get("due_date", ""), "%Y-%m-%d")
+            except ValueError:
+                continue
+            start = KST.localize(day - timedelta(days=1)).isoformat()
+            end = KST.localize(day + timedelta(days=2)).isoformat()
+            try:
+                resp = service.events().list(
+                    calendarId=calendar_id, timeMin=start, timeMax=end, singleEvents=True, maxResults=250
+                ).execute()
+                for ev in resp.get("items", []):
+                    if str(ev.get("summary", "")).endswith(task.get("title", "\x00")):
+                        service.events().delete(calendarId=calendar_id, eventId=ev["id"]).execute()
+                        removed += 1
+            except Exception as e:
+                print(f"[WARN] Google Calendar 일정 삭제 실패 ({task.get('title', '')[:30]}): {e}")
+        print(f"[INFO] Google Calendar에서 수강하지 않는 과목 일정 {removed}건 삭제")
+    except Exception as e:
+        print(f"[WARN] Google Calendar 정리 건너뜀: {e}")
+
+
+def remove_tasks_from_notion(tasks: List[Dict[str, Any]]) -> None:
+    """sync_tasks_to_notion 이 넣은 Task DB 행 또는 통합 태스크보드 체크리스트를 제목으로 찾아 지웁니다."""
+    token = os.environ.get("NOTION_TOKEN", "").strip()
+    if not token or not tasks:
+        return
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "Notion-Version": "2022-06-28",
+    }
+    titles = [t.get("title", "") for t in tasks if t.get("title")]
+
+    def _matches(text: str) -> bool:
+        return any(title and title in text for title in titles)
+
+    removed = 0
+    try:
+        task_db_id = os.environ.get("NOTION_TASK_DB_ID", "").strip()
+        if task_db_id:
+            cursor = None
+            while True:
+                body: Dict[str, Any] = {"page_size": 100}
+                if cursor:
+                    body["start_cursor"] = cursor
+                r = requests.post(f"https://api.notion.com/v1/databases/{task_db_id}/query", headers=headers, json=body, timeout=30)
+                if not r.ok:
+                    print(f"[WARN] Notion Task DB 조회 실패 ({r.status_code})")
+                    break
+                data = r.json()
+                for row in data.get("results", []):
+                    name = "".join(x.get("plain_text", "") for x in row.get("properties", {}).get("Name", {}).get("title", []))
+                    if name.startswith("🏫") and _matches(name):
+                        if requests.patch(f"https://api.notion.com/v1/pages/{row['id']}", headers=headers, json={"archived": True}, timeout=20).ok:
+                            removed += 1
+                if not data.get("has_more"):
+                    break
+                cursor = data.get("next_cursor")
+        else:
+            parent_page_id = os.environ.get("NOTION_PARENT_PAGE_ID", "").strip() or DEFAULT_NOTION_PARENT_PAGE_ID
+            m = re.search(r"([0-9a-fA-F]{32})", parent_page_id.replace("-", ""))
+            if m:
+                parent_page_id = m.group(1)
+            r = requests.get(f"https://api.notion.com/v1/blocks/{parent_page_id}/children?page_size=100", headers=headers, timeout=20)
+            board_id = None
+            if r.ok:
+                for blk in r.json().get("results", []):
+                    if blk.get("type") == "child_page" and "통합 태스크보드" in blk.get("child_page", {}).get("title", ""):
+                        board_id = blk["id"]
+                        break
+            cursor = None
+            while board_id:
+                url = f"https://api.notion.com/v1/blocks/{board_id}/children?page_size=100" + (f"&start_cursor={cursor}" if cursor else "")
+                r = requests.get(url, headers=headers, timeout=30)
+                if not r.ok:
+                    break
+                data = r.json()
+                for blk in data.get("results", []):
+                    if blk.get("type") != "to_do":
+                        continue
+                    text = "".join(x.get("plain_text", "") for x in blk.get("to_do", {}).get("rich_text", []))
+                    if text.startswith("🏫") and _matches(text):
+                        if requests.delete(f"https://api.notion.com/v1/blocks/{blk['id']}", headers=headers, timeout=20).ok:
+                            removed += 1
+                if not data.get("has_more"):
+                    break
+                cursor = data.get("next_cursor")
+        print(f"[INFO] Notion에서 수강하지 않는 과목 할 일 {removed}건 삭제")
+    except Exception as e:
+        print(f"[WARN] Notion 정리 건너뜀: {e}")
+
+
 def update_ics_calendar(state: Dict[str, Any]) -> None:
     """강의 녹음 + 카카오톡 + 사이버캠퍼스 모든 태스크를 포함한 docs/calendar.ics를 재생성합니다."""
     if Calendar is None:
@@ -2154,6 +2319,17 @@ def main() -> None:
         print(f"[INFO] 이미 지난 일정 {len(candidate_tasks) - len(upcoming_tasks)}건은 제외하고 앞으로 남은 일정만 등록합니다.")
     candidate_tasks = upcoming_tasks
 
+    enrolled_only = [t for t in candidate_tasks if is_enrolled_course_task(t)]
+    if len(enrolled_only) != len(candidate_tasks):
+        print(f"[INFO] 수강하지 않는 과목의 사캠 할 일 {len(candidate_tasks) - len(enrolled_only)}건은 등록하지 않습니다.")
+    candidate_tasks = enrolled_only
+
+    purged = purge_not_enrolled_tasks(state)
+    if purged:
+        print(f"[INFO] 이미 등록된 수강하지 않는 과목의 사캠 할 일 {len(purged)}건을 지웠습니다.")
+        remove_tasks_from_google_calendar(purged)
+        remove_tasks_from_notion(purged)
+
     newly_added = merge_tasks_into_state(state, candidate_tasks)
     print(f"[INFO] 후보 {len(candidate_tasks)}건 중 신규 등록 {len(newly_added)}건 (중복 {len(candidate_tasks) - len(newly_added)}건 제외)")
 
@@ -2172,7 +2348,7 @@ def main() -> None:
         sync_tasks_to_notion(newly_added)
         push_tasks_to_google_calendar(newly_added)
 
-    if newly_added or status_changed or expired_removed or event_type in ("all", "cybercampus", "kakao_drive"):
+    if newly_added or status_changed or expired_removed or purged or event_type in ("all", "cybercampus", "kakao_drive"):
         update_ics_calendar(state)
         save_state(state)
 
