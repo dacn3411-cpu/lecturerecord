@@ -1207,7 +1207,7 @@ class TestEnrolledCourseFilter(unittest.TestCase):
         ns = {"re": re, "Any": Any, "Dict": Dict, "List": List}
         for node in tree.body:
             if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in (
-                "OFFICIAL_COURSES", "COURSE_ALIASES", "NOT_ENROLLED_COURSE_KEYWORDS",
+                "OFFICIAL_COURSES", "COURSE_ALIASES", "NOT_ENROLLED_COURSE_KEYWORDS", "CYBERCAMPUS_EXCLUDED_COURSES",
             ):
                 exec(compile(ast.Module([node], []), str(SYNC_SCRIPT), "exec"), ns)
         ns["normalize_course_name"] = _load_function(SYNC_SCRIPT, "normalize_course_name", ns)
@@ -1248,7 +1248,8 @@ class TestEnrolledCourseFilter(unittest.TestCase):
             ({"source": "cybercampus", "course": "헬라어문법Ⅱ", "title": "[헬라어문법Ⅱ] 14주차 과제", "category": "과제"}, False),
             ({"source": "cybercampus", "course": "지역사회재활", "title": "14주차 온라인 강의", "details": "지역사회서번트십 14-1차시", "category": "온라인강의"}, False),
             ({"source": "cybercampus", "course": "푸드리터러시", "title": "기말 과제", "category": "과제"}, False),
-            ({"source": "cybercampus", "course": "지역사회재활", "title": "[지역사회재활] 14주차 온라인 강의 시청", "category": "온라인강의"}, True),
+            ({"source": "cybercampus", "course": "지역사회재활", "title": "[지역사회재활] 14주차 온라인 강의 시청", "category": "온라인강의"}, False),
+            ({"source": "lecture", "course": "지역사회재활", "title": "기말 범위 복습", "category": "복습/예습"}, True),
             ({"source": "cybercampus", "course": "일상생활활동", "title": "최종보고서 제출", "category": "과제"}, True),
             ({"source": "cybercampus", "course": "학과/학교 공지", "title": "기말고사 시간표 안내", "category": "공지/행정"}, True),
             ({"source": "cybercampus", "course": "학과/학교 공지", "title": "14주차 온라인 강의", "category": "온라인강의"}, False),
