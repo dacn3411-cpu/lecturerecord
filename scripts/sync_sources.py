@@ -2004,6 +2004,55 @@ def push_tasks_to_google_calendar(new_tasks: List[Dict[str, Any]]) -> None:
         print(f"[WARN] Google Calendar 직접 등록 실패: {e}")
 
 
+def mentions_not_enrolled_course(text: str) -> bool:
+    """제목·설명에 수강하지 않는 과목 이름이 들어 있으면 True (띄어쓰기 무시)."""
+    flat = re.sub(r"\s+", "", str(text or ""))
+    return any(re.sub(r"\s+", "", kw) in flat for kw in NOT_ENROLLED_COURSE_KEYWORDS)
+
+
+def sweep_not_enrolled_from_google_calendar() -> None:
+    """Google Calendar 전체에서 수강하지 않는 과목 이름이 들어간 일정을 찾아 지웁니다(설정이 없으면 건너뜀)."""
+    sa_json_str = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+    calendar_id = os.environ.get("GOOGLE_CALENDAR_ID", "").strip()
+    if not sa_json_str or not calendar_id:
+        return
+    try:
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(sa_json_str), scopes=["https://www.googleapis.com/auth/calendar"]
+        )
+        service = build("calendar", "v3", credentials=creds)
+        now = datetime.now(KST)
+        time_min = (now - timedelta(days=120)).isoformat()
+        time_max = (now + timedelta(days=365)).isoformat()
+        removed = 0
+        scanned = 0
+        page_token = None
+        while True:
+            resp = service.events().list(
+                calendarId=calendar_id, timeMin=time_min, timeMax=time_max,
+                singleEvents=True, maxResults=2500, pageToken=page_token,
+            ).execute()
+            for ev in resp.get("items", []):
+                scanned += 1
+                text = f"{ev.get('summary', '')} {ev.get('description', '')}"
+                if not mentions_not_enrolled_course(text):
+                    continue
+                try:
+                    service.events().delete(calendarId=calendar_id, eventId=ev["id"]).execute()
+                    removed += 1
+                except Exception as e:
+                    print(f"[WARN] Google Calendar 일정 삭제 실패: {e}")
+            page_token = resp.get("nextPageToken")
+            if not page_token:
+                break
+        print(f"[INFO] Google Calendar 전체 {scanned}건 확인, 수강하지 않는 과목 일정 {removed}건 삭제")
+    except Exception as e:
+        print(f"[WARN] Google Calendar 전체 정리 건너뜀: {e}")
+
+
 def remove_tasks_from_google_calendar(tasks: List[Dict[str, Any]]) -> None:
     """push_tasks_to_google_calendar 가 만든 일정을 제목·날짜로 찾아 지웁니다(설정이 없으면 건너뜀)."""
     sa_json_str = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
@@ -2329,6 +2378,8 @@ def main() -> None:
         print(f"[INFO] 이미 등록된 수강하지 않는 과목의 사캠 할 일 {len(purged)}건을 지웠습니다.")
         remove_tasks_from_google_calendar(purged)
         remove_tasks_from_notion(purged)
+    # 예전에 제목이 다르게 올라간 일정까지 지우도록 매번 과목 이름으로 전체를 훑습니다.
+    sweep_not_enrolled_from_google_calendar()
 
     newly_added = merge_tasks_into_state(state, candidate_tasks)
     print(f"[INFO] 후보 {len(candidate_tasks)}건 중 신규 등록 {len(newly_added)}건 (중복 {len(candidate_tasks) - len(newly_added)}건 제외)")
