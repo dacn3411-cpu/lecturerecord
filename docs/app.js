@@ -1626,8 +1626,123 @@ function resetLectureBrowser() {
 function selectLectureCourse(course) {
   lectureBrowserState.course = course;
   lectureBrowserState.lectureIds = [];
+  renderExamAudio(course);
   renderLectureDateList(course);
   showLectureDateStep();
+}
+
+/* ---------------- 강좌별 강의 보기: 시험 대비 음성 ---------------- */
+const EXAM_AUDIO_PROXY = 'https://lr-drive.dacn3411.workers.dev';
+let examAudioCache = null;
+
+async function loadExamAudioList() {
+  if (examAudioCache) return examAudioCache;
+  try {
+    const resp = await fetch(`data/pdfs.json?t=${Date.now()}`);
+    examAudioCache = resp.ok ? (await resp.json()).audio || [] : [];
+  } catch (e) {
+    examAudioCache = [];
+  }
+  return examAudioCache;
+}
+
+function sameCourseName(a, b) {
+  const flat = (v) => String(v || '').replace(/\s+/g, '');
+  return flat(a) === flat(b);
+}
+
+function examAudioUrl(id) {
+  const url = `${EXAM_AUDIO_PROXY}/file/${encodeURIComponent(id)}`;
+  return window.LRGateway ? window.LRGateway.withToken(url, window.LRGateway.token()) : url;
+}
+
+function examAudioPosKey(course) {
+  return `lr.examAudio.${String(course).replace(/\s+/g, '')}`;
+}
+
+function readExamAudioPos(course) {
+  try {
+    const v = JSON.parse(localStorage.getItem(examAudioPosKey(course)) || 'null');
+    return v && Number.isInteger(v.part) ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveExamAudioPos(course, part, time) {
+  try {
+    localStorage.setItem(examAudioPosKey(course), JSON.stringify({ part, time: Math.floor(time || 0) }));
+  } catch (e) {
+    /* 저장 못 해도 재생은 계속 */
+  }
+}
+
+async function renderExamAudio(course) {
+  const box = document.getElementById('exam-audio-box');
+  if (!box) return;
+  box.hidden = true;
+  box.innerHTML = '';
+  const parts = (await loadExamAudioList())
+    .filter((a) => sameCourseName(a.course, course))
+    .sort((a, b) => (a.part || 0) - (b.part || 0));
+  if (lectureBrowserState.course !== course || !parts.length) return;
+
+  const saved = readExamAudioPos(course);
+  const startIdx = saved ? Math.max(0, parts.findIndex((p) => p.part === saved.part)) : 0;
+  const hours = Math.floor((parts.length * 30) / 60);
+  const mins = (parts.length * 30) % 60;
+  box.innerHTML = `
+    <div class="exam-audio-head">
+      <div>
+        <h4 class="exam-audio-title">🎧 시험 대비 음성</h4>
+        <p class="exam-audio-sub">강의자료 PDF를 보면서 듣는 과목 정리 · ${parts.length}부 (약 ${hours ? `${hours}시간 ` : ''}${mins ? `${mins}분` : ''})</p>
+      </div>
+      <span class="exam-audio-now" id="exam-audio-now"></span>
+    </div>
+    <audio controls preload="none" id="exam-audio-player" style="width: 100%;"></audio>
+    <div class="exam-audio-parts" role="group" aria-label="몇 부부터 들을지 고르기">
+      ${parts.map((p, i) => `<button type="button" class="exam-audio-part" data-idx="${i}">${p.part}부</button>`).join('')}
+    </div>
+    ${saved && (saved.part > 1 || saved.time > 0) ? `<p class="exam-audio-hint">지난번에 ${saved.part}부 ${Math.floor(saved.time / 60)}분까지 들었어요. ▶ 누르면 거기서 이어져요.</p>` : ''}
+  `;
+  box.hidden = false;
+
+  const player = box.querySelector('#exam-audio-player');
+  const nowEl = box.querySelector('#exam-audio-now');
+  let current = -1;
+  let lastSave = 0;
+
+  const load = (idx, resumeAt = 0, autoplay = false) => {
+    current = idx;
+    player.src = examAudioUrl(parts[idx].id);
+    box.querySelectorAll('.exam-audio-part').forEach((b, i) => b.classList.toggle('active', i === idx));
+    nowEl.textContent = `${parts[idx].part}부 / ${parts.length}부`;
+    if (resumeAt > 0) {
+      player.addEventListener('loadedmetadata', () => { player.currentTime = resumeAt; }, { once: true });
+    }
+    if (autoplay) player.play().catch(() => {});
+  };
+
+  load(startIdx, saved && parts[startIdx]?.part === saved.part ? saved.time : 0);
+
+  box.querySelector('.exam-audio-parts').addEventListener('click', (e) => {
+    const btn = e.target.closest('.exam-audio-part[data-idx]');
+    if (btn) load(Number(btn.dataset.idx), 0, true);
+  });
+  player.addEventListener('timeupdate', () => {
+    if (Date.now() - lastSave < 5000) return;
+    lastSave = Date.now();
+    saveExamAudioPos(course, parts[current].part, player.currentTime);
+  });
+  player.addEventListener('ended', () => {
+    if (current + 1 < parts.length) {
+      saveExamAudioPos(course, parts[current + 1].part, 0);
+      load(current + 1, 0, true);
+    } else {
+      saveExamAudioPos(course, parts[0].part, 0);
+      nowEl.textContent = '끝까지 다 들었어요';
+    }
+  });
 }
 
 function renderLectureDateList(course) {

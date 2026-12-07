@@ -8,6 +8,8 @@ Google Drive 공유 폴더의 강의자료 PDF 목록을 만드는 모듈.
 - 과목은 PDF가 들어 있는 폴더 이름으로 정합니다.
   (예: `<공유폴더>/pdf/삼킴재활/12주차.pdf` 또는 `<공유폴더>/삼킴재활/12주차.pdf` → 삼킴재활)
 - 서비스 계정(GOOGLE_SERVICE_ACCOUNT_JSON)이 있으면 Drive API로, 없으면 공개 링크 모드로 폴더를 훑습니다.
+- `.mp3`·`.m4a` 음성(예: `<과목>_시험대비_01.mp3`)은 PDF와 따로 `audio` 목록에 올립니다.
+  사이트 「강좌별 강의 보기」에서 과목마다 「시험 대비 음성」으로 이어 듣습니다.
 - zip으로 올린 강의자료도 받아서 안의 PDF를 하나씩 목록에 올립니다. 과목은 zip 이름으로 정합니다
   (예: `강의pdf/삼킴재활.zip` → 삼킴재활). 브라우저가 zip을 받아 해당 PDF만 꺼내 엽니다.
 """
@@ -50,6 +52,47 @@ SKIP_FOLDERS = {"kakao", "processed"}
 
 def is_pdf_name(name: str) -> bool:
     return str(name or "").lower().endswith(".pdf")
+
+
+def is_audio_name(name: str) -> bool:
+    return str(name or "").lower().endswith((".mp3", ".m4a"))
+
+
+def is_exam_audio(name: str, folders: List[str]) -> bool:
+    """시험 대비 음성인지. 녹음 공유 폴더의 강의 녹음(.m4a)은 빼고, 이름이나 폴더에 '시험 대비'가 있는 것만."""
+    if not is_audio_name(name):
+        return False
+    flat = re.sub(r"\s+", "", " ".join([Path(str(name)).stem] + list(folders or [])))
+    return "시험대비" in flat
+
+
+AUDIO_PART_RE = re.compile(r"^(?P<course>.+?)[ _-]*시험\s*대비(?:[ _-]*(?P<part>\d+))?$")
+
+
+def build_audio_entry(
+    file_id: str,
+    name: str,
+    folders: List[str],
+    modified: str = "",
+    size: Optional[int] = None,
+    normalize_course: Optional[Callable[[str], str]] = None,
+) -> Dict[str, Any]:
+    """시험 대비 음성 항목. 과목·순서는 파일 이름(`삼킴재활_시험대비_03.mp3`)에서, 없으면 폴더에서 정합니다."""
+    stem = Path(str(name or "")).stem.strip()
+    m = AUDIO_PART_RE.match(stem)
+    raw_course = m.group("course").strip() if m else course_from_folders(folders)
+    part = int(m.group("part")) if m and m.group("part") else 1
+    course = raw_course
+    if normalize_course:
+        try:
+            course = normalize_course(raw_course) or raw_course
+        except Exception:
+            pass
+    entry: Dict[str, Any] = {"id": file_id, "name": name, "course": course, "part": part, "modified": modified}
+    if size is not None:
+        entry["size"] = size
+    entry["kind"] = "audio"
+    return entry
 
 
 def is_zip_name(name: str) -> bool:
@@ -276,17 +319,27 @@ def sort_pdf_entries(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return unique
 
 
-def write_pdf_index(path: Path, entries: List[Dict[str, Any]]) -> bool:
+def sort_audio_entries(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return sorted(entries, key=lambda e: (e.get("course", ""), e.get("part", 0), e.get("name", "")))
+
+
+def write_pdf_index(path: Path, entries: List[Dict[str, Any]], audio: Optional[List[Dict[str, Any]]] = None) -> bool:
     """목록이 바뀐 경우에만 파일을 씁니다 (15분마다 쓸데없는 커밋 방지). 바뀌었으면 True."""
     files = sort_pdf_entries(entries)
+    audio_list = sort_audio_entries(audio or [])
     try:
-        old = json.loads(path.read_text(encoding="utf-8")).get("files")
+        old_payload = json.loads(path.read_text(encoding="utf-8"))
+        old = old_payload.get("files")
+        old_audio = old_payload.get("audio") or []
     except Exception:
         old = None
-    if old == files:
+        old_audio = []
+    if old == files and old_audio == audio_list:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"updated_at": datetime.now(KST).isoformat(timespec="seconds"), "files": files}
+    if audio_list:
+        payload["audio"] = audio_list
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return True
 
@@ -326,6 +379,17 @@ def scan_pdfs_with_service_account(folder_id: str, sa_json: str, normalize_cours
                 if item.get("mimeType") == "application/vnd.google-apps.folder":
                     if item["name"].strip().lower() not in SKIP_FOLDERS:
                         walk(item["id"], folders + [item["name"]], depth + 1)
+                elif is_exam_audio(item["name"], folders):
+                    entries.append(
+                        build_audio_entry(
+                            item["id"],
+                            item["name"],
+                            folders,
+                            modified=item.get("modifiedTime", ""),
+                            size=int(item["size"]) if item.get("size") else None,
+                            normalize_course=normalize_course,
+                        )
+                    )
                 elif is_zip_name(item["name"]):
                     zips.append((item["id"], item["name"], folders, item.get("modifiedTime", "")))
                 elif (item.get("mimeType") == "application/pdf" or is_pdf_name(item["name"])) and not is_excluded_pdf(item["name"]):
@@ -384,6 +448,8 @@ def scan_pdfs_public(folder_id: str, normalize_course=None) -> List[Dict[str, An
             if item["is_folder"]:
                 if name.strip().lower() not in SKIP_FOLDERS:
                     walk(item["id"], folders + [name], depth + 1)
+            elif is_exam_audio(name, folders):
+                entries.append(build_audio_entry(item["id"], name, folders, normalize_course=normalize_course))
             elif is_zip_name(name):
                 zips.append((item["id"], name, folders, ""))
             elif is_pdf_name(name) and not is_excluded_pdf(name):
@@ -391,6 +457,14 @@ def scan_pdfs_public(folder_id: str, normalize_course=None) -> List[Dict[str, An
 
     walk(folder_id, [], 0)
     return entries, zips
+
+
+def load_audio_index(path: Path) -> List[Dict[str, Any]]:
+    try:
+        audio = json.loads(path.read_text(encoding="utf-8")).get("audio")
+        return audio if isinstance(audio, list) else []
+    except Exception:
+        return []
 
 
 def load_pdf_index(path: Path) -> List[Dict[str, Any]]:
@@ -443,26 +517,33 @@ def update_pdf_index(folder_ids, index_path: Path, sa_json: str = "", normalize_
     if isinstance(folder_ids, str):
         folder_ids = [folder_ids]
     old_entries = load_pdf_index(index_path)
+    old_audio = load_audio_index(index_path)
     roots = list(dict.fromkeys(f for f in (folder_ids or []) if f))
     if not roots:
         # 폴더 ID 비밀값이 빠지면 빈 목록으로 덮어써서 학습 화면의 PDF가 전부 사라졌던 문제(2026-12-04) 방지
         print(f"[WARN] PDF 목록: Drive 폴더 ID 비밀값(GOOGLE_DRIVE_FOLDER_ID·GOOGLE_DRIVE_PDF_FOLDER_ID)이 없어 기존 목록 {len(old_entries)}개를 그대로 둡니다.")
         return len(old_entries)
     all_entries: List[Dict[str, Any]] = []
+    all_audio: List[Dict[str, Any]] = []
     # 이번에 읽지 않는 폴더(비밀값이 하나만 빠진 경우 등)에서 나온 기존 항목은 지우지 않고 둡니다
     all_entries.extend(o for o in old_entries if o.get("root") and o.get("root") not in roots)
+    all_audio.extend(o for o in old_audio if o.get("root") and o.get("root") not in roots)
     for root in roots:
         try:
-            entries, zips = scan_folder(root, sa_json, normalize_course)
+            scanned, zips = scan_folder(root, sa_json, normalize_course)
+            audio = [e for e in scanned if e.get("kind") == "audio"]
+            entries = [e for e in scanned if e.get("kind") != "audio"]
             entries = entries + expand_zips(zips, old_entries, normalize_course)
             fill_sizes(entries, old_entries)
-            for e in entries:
+            for e in entries + audio:
                 e["root"] = root
         except Exception as e:
             print(f"[WARN] PDF 목록: 폴더를 읽지 못해 기존 목록을 유지합니다 ({root[:6]}…): {e}")
             entries = [o for o in old_entries if o.get("root") == root]
+            audio = [o for o in old_audio if o.get("root") == root]
         all_entries.extend(entries)
+        all_audio.extend(audio)
     all_entries = [e for e in all_entries if not is_excluded_pdf(e.get("name", ""))]
-    changed = write_pdf_index(index_path, all_entries)
-    print(f"[INFO] Drive 강의자료 PDF {len(all_entries)}개 확인{' (목록 갱신)' if changed else ''}")
+    changed = write_pdf_index(index_path, all_entries, all_audio)
+    print(f"[INFO] Drive 강의자료 PDF {len(all_entries)}개 · 시험 대비 음성 {len(all_audio)}개 확인{' (목록 갱신)' if changed else ''}")
     return len(all_entries)

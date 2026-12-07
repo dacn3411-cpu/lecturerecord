@@ -1580,6 +1580,58 @@ class TestZipPdfIndex(unittest.TestCase):
             names = sorted(f["name"] for f in json.loads(path.read_text(encoding="utf-8"))["files"])
             self.assertEqual(names, ["01 지역사회작업치료의 이해.pdf", "5. 지각.pdf"])
 
+    def _main_normalize(self):
+        import ast
+
+        tree = ast.parse(MAIN_SCRIPT.read_text(encoding="utf-8"))
+        aliases = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "COURSE_ALIASES"
+        )
+        ns = {"re": re, "COURSE_ALIASES": aliases}
+        return _load_function(MAIN_SCRIPT, "normalize_course_name", ns)
+
+    def test_build_audio_entry(self):
+        norm = self._main_normalize()
+        cases = [
+            ("삼킴재활_시험대비_03.mp3", [], "삼킴재활", 3),
+            ("사례기반정신사회작업치료학_시험대비_07.mp3", ["시험 대비 음성"], "사례기반 정신사회작업치료학", 7),
+            ("지역사회재활_시험대비.mp3", [], "지역사회재활", 1),
+            ("1부.m4a", ["시험 대비 음성", "일상생활활동"], "일상생활활동", 1),
+        ]
+        for name, folders, course, part in cases:
+            with self.subTest(name=name):
+                self.assertTrue(self.mod.is_exam_audio(name, folders))
+                e = self.mod.build_audio_entry("1AudioAAAAAAAAAAAAAAAAAAAAAAAAAA", name, folders, normalize_course=norm)
+                self.assertEqual((e["course"], e["part"], e["kind"]), (course, part, "audio"))
+        self.assertFalse(self.mod.is_exam_audio("12주차.pdf", ["시험 대비 음성"]))
+        self.assertFalse(self.mod.is_exam_audio("2026-12-01_삼킴재활 14주차.m4a", ["삼킴재활"]))
+
+    def test_update_pdf_index_splits_audio(self):
+        import json
+        import tempfile
+
+        pdf = self.mod.build_pdf_entry("1PdfAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "12주차.pdf", ["삼킴재활"], ref_year=2026)
+        aud2 = self.mod.build_audio_entry("1AudBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", "삼킴재활_시험대비_02.mp3", [])
+        aud1 = self.mod.build_audio_entry("1AudAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "삼킴재활_시험대비_01.mp3", [])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pdfs.json"
+            orig_scan, orig_fill = self.mod.scan_folder, self.mod.fill_sizes
+            self.mod.scan_folder = lambda root, sa, norm: ([dict(pdf), dict(aud2), dict(aud1)], [])
+            self.mod.fill_sizes = lambda entries, old: None
+            try:
+                self.assertEqual(self.mod.update_pdf_index(["rootA"], path), 1)
+                data = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual([f["name"] for f in data["files"]], ["12주차.pdf"])
+                self.assertEqual([a["part"] for a in data["audio"]], [1, 2])
+                # 폴더를 못 읽어도 음성 목록은 남아 있어야 함
+                self.mod.scan_folder = lambda root, sa, norm: (_ for _ in ()).throw(RuntimeError("drive down"))
+                self.mod.update_pdf_index(["rootA"], path)
+                self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))["audio"]), 2)
+            finally:
+                self.mod.scan_folder, self.mod.fill_sizes = orig_scan, orig_fill
+
     def test_decode_zip_member_name(self):
         import zipfile
 
