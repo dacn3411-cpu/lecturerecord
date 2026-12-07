@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&family=JetBrains+Mono:wght@500;700&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="index.css?v=20261203p" />
+  <link rel="stylesheet" href="index.css?v=20261207a" />
   <script src="js/gateway.js?v=20261204"></script>
 </head>
 <body>
@@ -124,6 +124,8 @@
           <div id="lecture-date-step" class="lecture-step" style="display: none;">
             <button type="button" class="btn btn-secondary back-btn" onclick="showLectureCourseStep()">← 강좌 다시 선택</button>
             <h3 id="lecture-date-course-title" class="lecture-step-title"></h3>
+            <!-- 과목별 시험 대비 음성 (Drive '시험 대비 음성' 폴더, data/pdfs.json 의 audio) -->
+            <div id="exam-audio-box" class="exam-audio-box" hidden></div>
             <div id="lecture-date-list" class="lecture-date-list"></div>
           </div>
 
@@ -733,6 +735,6 @@
   </div>
 
   <script src="js/lecture-title.js?v=20261204"></script>
-  <script src="app.js?v=20261204d"></script>
+  <script src="app.js?v=20261207a"></script>
 </body>
 </html>
