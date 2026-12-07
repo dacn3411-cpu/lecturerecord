@@ -1215,6 +1215,20 @@ class TestEnrolledCourseFilter(unittest.TestCase):
         self.normalize = ns["normalize_course_name"]
         self.is_enrolled = ns["is_enrolled_course_task"]
         self.purge = _load_function(SYNC_SCRIPT, "purge_not_enrolled_tasks", ns)
+        self.mentions = _load_function(SYNC_SCRIPT, "mentions_not_enrolled_course", ns)
+
+    def test_mentions_not_enrolled_course(self):
+        cases = [
+            ("🏫 [현대문화의 이해] 기말 레포트", True),
+            ("🏫 [현대 세계와 세계 선교] 14주차 온라인 강의", True),
+            ("🏫 [푸드리터러시] 과제 제출", True),
+            ("🏫 [지역사회재활] 14주차 온라인 강의 시청", False),
+            ("📚 [삼킴재활] 시험 범위", False),
+            ("", False),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(self.mentions(text), expected)
 
     def test_normalize_course_name_prefix_alias(self):
         cases = [
