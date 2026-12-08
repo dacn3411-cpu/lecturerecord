@@ -1275,13 +1275,14 @@ class TestRecordingDateFromFile(unittest.TestCase):
 
     def setUp(self):
         import ast
+        import types
         from typing import Optional
 
-        import pytz
-
+        # 테스트 환경엔 pytz 가 없어서(test.yml 은 의존성을 설치하지 않음) 표준 시간대로 대신합니다
+        fake_pytz = types.SimpleNamespace(utc=timezone.utc)
         tree = ast.parse(MAIN_SCRIPT.read_text(encoding="utf-8"))
-        ns = {"re": re, "pytz": pytz, "datetime": datetime, "timedelta": timedelta, "Path": Path,
-              "Optional": Optional, "KST": pytz.timezone("Asia/Seoul")}
+        ns = {"re": re, "pytz": fake_pytz, "datetime": datetime, "timedelta": timedelta, "Path": Path,
+              "Optional": Optional, "KST": timezone(timedelta(hours=9))}
         for node in tree.body:
             if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "MP4_EPOCH":
                 exec(compile(ast.Module([node], []), str(MAIN_SCRIPT), "exec"), ns)
