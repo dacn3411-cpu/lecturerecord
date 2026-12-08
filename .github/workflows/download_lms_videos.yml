@@ -11,6 +11,10 @@ on:
         description: '시작 주차 (예: 9)'
         required: true
         default: '9'
+      dry_run:
+        description: '영상 URL만 확인 (다운로드 생략)'
+        required: false
+        default: 'false'
 
 jobs:
   download_videos:
@@ -36,6 +40,7 @@ jobs:
           LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
           TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
           START_WEEK: ${{ github.event.inputs.start_week }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
           DOWNLOAD_DIR: downloads
         run: |
           python scripts/download_lms_videos.py

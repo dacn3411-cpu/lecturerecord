@@ -476,6 +476,14 @@ def collect_course_lesson_videos(
                     except Exception:
                         pass
                 if found:
+                    if not item_found:
+                        # 첫 성공 페이지에서 watchingSession 종료/해제 관련 JS 확인
+                        ws_hits = [
+                            re.sub(r"\s+", " ", pr.text[max(0, m_w.start() - 60) : min(len(pr.text), m_w.end() + 180)]).strip()
+                            for m_w in re.finditer(r"(?:watchingSession|beforeunload|unload|videoTerminated)", pr.text, re.IGNORECASE)
+                        ]
+                        if ws_hits and len(seen_media) == 0:
+                            print("[DEBUG] watchingSession JS:\n  " + "\n  ".join(ws_hits[:5]))
                     item_found.extend(found)
                     for m_url in found:
                         if m_url not in seen_media:
@@ -483,6 +491,9 @@ def collect_course_lesson_videos(
                             lbl = title or (f"{wk}주차_강의" if wk else f"강의영상_{len(video_items) + 1}")
                             video_items.append({"week": str(wk or ""), "title": lbl, "url": m_url})
                     break
+                elif len(seen_media) > 0 and ep == "/lesson/lessonLect/Form/mainLesson":
+                    alerts = re.findall(r"alert\(['\"]([^'\"]+)['\"]\)", pr.text)
+                    print(f"[DEBUG]   -> {wk}주차 실패 상세: status={pr.status_code}, url={pr.url}, len={len(pr.text)}, alerts={alerts[:3]}")
             except Exception:
                 pass
         print(f"[INFO]   {wk}주차 '{title[:28]}': 추출 {len(item_found)}건")
@@ -556,6 +567,11 @@ def main() -> None:
 
     if not videos:
         print("[WARN] 다운로드 가능한 직접 영상 URL을 찾지 못했습니다 (전용 보안 플레이어/DRM 여부 확인 필요).")
+        return
+
+    if os.environ.get("DRY_RUN", "").lower() == "true":
+        for idx, item in enumerate(videos, 1):
+            print(f"[DRY_RUN] {idx}. {item['week']}주차 | {item['title']} | {item['url']}")
         return
 
     downloaded: List[Path] = []
