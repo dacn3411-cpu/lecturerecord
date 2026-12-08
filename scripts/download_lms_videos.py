@@ -444,17 +444,22 @@ def collect_course_lesson_videos(
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
                 if not found:
-                    for room_ep in ("/lesson/lessonLect/room/url", "/lesson/lessonLect/room"):
+                    for room_ep in ("/lesson/lessonLect/room/url", "/lesson/lessonLect/room", "/lesson/lessonHome/mixattendInfo"):
                         try:
                             rr = session.post(urljoin(base_url, room_ep), data=payload, headers=headers, timeout=20)
+                            if not rr.ok or not rr.text.strip():
+                                rr = session.get(f"{urljoin(base_url, room_ep)}?crsCreCd={crs_cre_cd}&lessonScheduleId={sched_id}&lessonCntsId={cnts_id}", timeout=20)
                             if rr.ok and rr.text.strip():
                                 room_found = extract_media_urls_from_text(rr.text, base_url)
                                 if room_found:
                                     found.extend(room_found)
                                 elif not player_debug_logged:
-                                    print(f"[DEBUG] {room_ep} 응답({len(rr.text)}자): {re.sub(r'\\s+', ' ', rr.text[:500])}")
-                        except Exception:
-                            pass
+                                    print(f"[DEBUG] {room_ep} ({rr.status_code}, {len(rr.text)}자): {re.sub(r'\\s+', ' ', rr.text[:400])}")
+                            elif not player_debug_logged:
+                                print(f"[DEBUG] {room_ep} status={rr.status_code} len={len(rr.text)}")
+                        except Exception as e:
+                            if not player_debug_logged:
+                                print(f"[DEBUG] {room_ep} err={e}")
                 if found:
                     for m_url in found:
                         if m_url not in seen_media:
@@ -464,9 +469,12 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    ajax_urls = sorted(set(re.findall(r'["\'](/(?:lesson|cnts|vod|media|common)/[A-Za-z0-9_./?=&-]+)["\']', pr.text)))
-                    ajax_urls = [u for u in ajax_urls if not u.endswith((".js", ".css", ".png", ".jpg", ".svg"))]
-                    print(f"[DEBUG] creLessonCntsView(wk={wk}, cnts={cnts_id}, title='{title}') AJAX={ajax_urls[:20]}")
+                    # creLessonCntsView 내부에서 실제 플레이어/URL/kollus/youtube/mp4/room 호출부 확인
+                    room_ctx = [
+                        re.sub(r"\s+", " ", pr.text[max(0, m_r.start() - 120) : min(len(pr.text), m_r.end() + 260)]).strip()
+                        for m_r in re.finditer(r"(?:lessonLect/room|kollus|xinics|jwplayer|videojs|plyr|youtube|vimeo|\.mp4|\.m3u8|vodPlay|cntsPlay|playMovie)", pr.text, re.IGNORECASE)
+                    ]
+                    print(f"[DEBUG] creLessonCntsView(wk={wk}, cnts={cnts_id}) 플레이어 단서({len(room_ctx)}건):\n  " + "\n  ".join(room_ctx[:10]))
             except Exception:
                 pass
 
