@@ -39,7 +39,7 @@ jobs:
 
       - name: Install Dependencies & Korean Font
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-nanum
           pip install -r requirements.txt pillow yt-dlp
 
       - name: Connect Private Data Repository

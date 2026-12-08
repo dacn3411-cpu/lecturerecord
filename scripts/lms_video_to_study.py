@@ -521,6 +521,8 @@ def main() -> None:
             print(f"[ERROR] '{mp4.name}' 처리 실패: {e}")
 
     print(f"[RESULT] {ok_count}/{len(mp4_files)}개 강의 PDF·노트 생성 완료")
+    if ok_count == 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
