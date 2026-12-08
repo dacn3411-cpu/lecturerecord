@@ -453,12 +453,11 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    short_t = title.split(":")[0][:12] if title else ""
-                    if short_t and short_t in pr.text:
-                        idx_t = pr.text.find(short_t)
-                        print("[DEBUG] creLessonCntsView 앞부분(플레이어 영역):\n  " + re.sub(r"\s+", " ", pr.text[max(0, idx_t - 4000) : idx_t]))
-                    else:
-                        print(f"[DEBUG] creLessonCntsView 안에 제목('{short_t}') 없음")
+                    for pu, pb in lesson_pages:
+                        if "lessonList" in pu and not pu.endswith("Form") and cnts_id in pb:
+                            ic = pb.find(cnts_id)
+                            print("[DEBUG] lessonList cnts 주변:\n  " + re.sub(r"\s+", " ", pb[max(0, ic - 500) : min(len(pb), ic + 1500)]))
+                            break
             except Exception:
                 pass
 
