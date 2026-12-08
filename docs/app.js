@@ -1666,27 +1666,38 @@ async function renderCoursePdfs(course) {
   if (lectureBrowserState.course !== course || !files.length) return;
   const slides = files.filter((f) => f.kind !== 'book');
   const books = files.filter((f) => f.kind === 'book');
-  const item = (f) =>
-    `<button type="button" class="course-pdf-item" data-pdf-id="${escapeHtml(f.id)}">
-      <span class="course-pdf-icon" aria-hidden="true">${f.kind === 'book' ? '📕' : '📄'}</span>
-      <span class="course-pdf-name">${escapeHtml(f.name.replace(/\.pdf$/i, ''))}</span>
-      ${f.kind === 'book' ? '<span class="course-pdf-tag">교재</span>' : ''}
-    </button>`;
+  const item = (f) => {
+    const name = f.name.replace(/\.pdf$/i, '');
+    return `<div class="course-pdf-row" data-pdf-id="${escapeHtml(f.id)}">
+      <button type="button" class="course-pdf-item" data-open="main">
+        <span class="course-pdf-icon" aria-hidden="true">${f.kind === 'book' ? '📕' : '📄'}</span>
+        <span class="course-pdf-name">${escapeHtml(name)}</span>
+        ${f.kind === 'book' ? '<span class="course-pdf-tag">교재</span>' : ''}
+      </button>
+      <button type="button" class="course-pdf-side" data-open="side" title="다른 칸에 나란히 열기" aria-label="${escapeHtml(name)} 옆 칸에 열기">옆에</button>
+    </div>`;
+  };
   box.innerHTML = `
     <div class="course-pdf-head">
       <h4 class="exam-audio-title">📄 강의자료 PDF</h4>
-      <span class="exam-audio-sub">${files.length}개 · 누르면 아래에서 바로 열려요</span>
+      <span class="exam-audio-sub">${files.length}개 · 누르면 아래에서 열려요. 「옆에」로 두 개를 나란히 볼 수 있어요</span>
     </div>
     <div class="course-pdf-list">${slides.map(item).join('')}${books.map(item).join('')}</div>`;
   box.hidden = false;
-  box.querySelector('.course-pdf-list').addEventListener('click', (e) => {
-    const btn = e.target.closest('.course-pdf-item[data-pdf-id]');
-    if (!btn || !viewer) return;
-    const file = files.find((f) => f.id === btn.dataset.pdfId);
+  const list = box.querySelector('.course-pdf-list');
+  window.onCoursePdfChange = (ids) => {
+    list.querySelectorAll('.course-pdf-row').forEach((row) => row.classList.toggle('active', ids.includes(row.dataset.pdfId)));
+  };
+  list.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open]');
+    const row = e.target.closest('.course-pdf-row');
+    if (!btn || !row || !viewer) return;
+    const file = files.find((f) => f.id === row.dataset.pdfId);
     if (!file) return;
-    box.querySelectorAll('.course-pdf-item').forEach((b) => b.classList.toggle('active', b === btn));
+    const home = file.kind === 'book' ? 1 : 0;
+    const slot = btn.dataset.open === 'side' ? 1 - home : home;
     if (window.LRCoursePdf) {
-      window.LRCoursePdf.open(file, viewer);
+      window.LRCoursePdf.open(file, viewer, slot);
     } else {
       viewer.hidden = false;
       viewer.textContent = 'PDF 보기를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.';
