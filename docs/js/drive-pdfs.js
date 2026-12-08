@@ -321,6 +321,22 @@ async function fetchDriveBytes(fileId, fetchImpl) {
  * @returns {Promise<ArrayBuffer>}
  */
 export async function fetchDrivePdf(fileOrId, fetchImpl = globalThis.fetch) {
+  if (fileOrId && typeof fileOrId === 'object' && fileOrId.repo_path) {
+    let resp;
+    try {
+      resp = await fetchImpl(fileOrId.repo_path);
+    } catch {
+      throw driveBlockedError();
+    }
+    if (!resp.ok) {
+      throw driveHttpError(resp.status, 'PDF');
+    }
+    const buffer = await resp.arrayBuffer();
+    if (!isPdfBytes(buffer)) {
+      throw new Error('PDF 대신 다른 내용이 왔습니다. 잠시 뒤 다시 시도해 주세요.');
+    }
+    return buffer;
+  }
   if (fileOrId && typeof fileOrId === 'object' && fileOrId.zip_id) {
     const zipId = fileOrId.zip_id;
     if (!zipCache.has(zipId)) {
@@ -365,7 +381,7 @@ export async function loadDrivePdfIndex(url = 'data/pdfs.json', fetchImpl = glob
 
 /** 교재(책)처럼 커서 통째로 받지 않고 필요한 쪽만 받아야 하는 PDF 인지. */
 export function isBookFile(file) {
-  if (!file || file.zip_id) return false;
+  if (!file || file.zip_id || file.repo_path) return false;
   return file.kind === 'book' || (Number.isInteger(file.size) && file.size >= 40 * 1024 * 1024);
 }
 

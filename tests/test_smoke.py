@@ -2047,6 +2047,32 @@ class TestEventEnv(unittest.TestCase):
                     self.assertEqual(json.loads(env["SYNC_PAYLOAD_JSON"]), payload)
 
 
+class TestLmsVideoToStudy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        scripts_dir = str(Path(__file__).resolve().parent.parent / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import lms_video_to_study
+        cls.mod = lms_video_to_study
+
+    def test_parse_week_and_title(self):
+        cases = [
+            ("09주차_9-1. 페르메이르.mp4", (9, "9-1. 페르메이르")),
+            ("14주차_로댕-칼레의 시민.mp4", (14, "로댕-칼레의 시민")),
+            ("특강_명작.mp4", (None, "특강_명작")),
+        ]
+        for fname, expected in cases:
+            with self.subTest(fname=fname):
+                self.assertEqual(self.mod.parse_week_and_title(fname), expected)
+
+    def test_make_lecture_id_format(self):
+        lid = self.mod.make_lecture_id("명작의 탄생", "09주차_9-1. 페르메이르.mp4")
+        self.assertRegex(lid, r"^[0-9A-Za-z_-]{6,64}$")
+        self.assertEqual(lid, self.mod.make_lecture_id("명작의 탄생", "09주차_9-1. 페르메이르.mp4"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

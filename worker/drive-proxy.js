@@ -29,6 +29,7 @@ const CONTENT_TYPES = {
   md: 'text/markdown; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
   ics: 'text/calendar; charset=utf-8',
+  pdf: 'application/pdf',
 };
 
 const encoder = new TextEncoder();

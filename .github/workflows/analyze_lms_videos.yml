@@ -1,0 +1,81 @@
+name: Analyze CyberCampus Videos & Publish PDF Study Notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_name:
+        description: '분석할 과목명'
+        required: true
+        default: '명작의 탄생'
+      start_week:
+        description: '시작 주차'
+        required: true
+        default: '9'
+      source_run_id:
+        description: '이미 다운로드된 아티팩트를 쓸 Actions Run ID (비워두면 새로 다운로드)'
+        required: false
+        default: ''
+      force:
+        description: '이미 처리된 강의도 다시 생성 (true/false)'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: lms-video-study
+  cancel-in-progress: false
+
+jobs:
+  analyze_videos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies & Korean Font
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum
+          pip install -r requirements.txt pillow yt-dlp
+
+      - name: Connect Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh setup
+
+      - name: Fetch Downloaded Videos (Artifact or CyberCampus)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
+          LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
+          LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
+          TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
+          START_WEEK: ${{ github.event.inputs.start_week }}
+          SOURCE_RUN_ID: ${{ github.event.inputs.source_run_id }}
+          DOWNLOAD_DIR: downloads
+        run: |
+          mkdir -p downloads
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            gh run download "$SOURCE_RUN_ID" -D downloads
+          else
+            python scripts/download_lms_videos.py
+          fi
+          ls -lh downloads/
+
+      - name: Analyze Videos, Build Annotated Slide PDFs & Update Study Data
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
+          VIDEO_DIR: downloads
+          LMS_STUDY_FORCE: ${{ github.event.inputs.force }}
+        run: |
+          python scripts/lms_video_to_study.py
+
+      - name: Commit & Push to Private Data Repository
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: scripts/ci/data_repo.sh commit "feat: add LMS slide PDFs and study notes"
