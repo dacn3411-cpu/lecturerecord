@@ -454,10 +454,12 @@ def collect_course_lesson_videos(
                 elif not player_debug_logged:
                     player_debug_logged = True
                     for pu, pb in lesson_pages:
-                        if "lessonList" in pu and not pu.endswith("Form") and cnts_id in pb:
-                            ic = pb.find(cnts_id)
-                            print("[DEBUG] lessonList content bottom:\n  " + re.sub(r"\s+", " ", pb[ic + 2700 : min(len(pb), ic + 4200)]))
+                        m_otp = re.search(r"function\s+otpCertModal\s*\([^)]*\)\s*\{[\s\S]{0,2000}", pb)
+                        if m_otp:
+                            print("[DEBUG] otpCertModal JS:\n  " + re.sub(r"\s+", " ", m_otp.group(0)))
                             break
+                    else:
+                        print("[DEBUG] otpCertModal 함수 본문을 lesson_pages에서 찾지 못함")
             except Exception:
                 pass
 
