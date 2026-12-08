@@ -45,11 +45,12 @@ jobs:
       - name: Connect Private Data Repository
         env:
           DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-        run: scripts/ci/data_repo.sh setup
+        run: |
+          scripts/ci/data_repo.sh setup
 
       - name: Fetch Downloaded Videos (Artifact or CyberCampus)
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
           LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
           LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
@@ -78,4 +79,5 @@ jobs:
       - name: Commit & Push to Private Data Repository
         env:
           DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-        run: scripts/ci/data_repo.sh commit "feat: add LMS slide PDFs and study notes"
+        run: |
+          scripts/ci/data_repo.sh commit "feat: add LMS slide PDFs and study notes"
