@@ -427,6 +427,10 @@ def collect_course_lesson_videos(
                 break
 
     import uuid
+    form_headers = {
+        "Referer": f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}",
+        "Origin": base_url,
+    }
     player_debug_logged = False
     for sched_id, cnts_id, wk, title in wk9_targets:
         for ep in ("/lesson/lessonLect/Form/mainLesson", "/lesson/lessonOpen/Form/mainLesson"):
@@ -439,7 +443,7 @@ def collect_course_lesson_videos(
                 "csrfToken": csrf,
             }
             try:
-                pr = session.post(full_ep, data=payload, headers=headers, timeout=20)
+                pr = session.post(full_ep, data=payload, headers=form_headers, timeout=20)
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
@@ -458,23 +462,7 @@ def collect_course_lesson_videos(
                                     found.extend(v_found)
                                 elif not player_debug_logged:
                                     player_debug_logged = True
-                                    v_snips = []
-                                    for m_v in re.finditer(
-                                        r'([^\n]{0,60}(?:mp4|m3u8|youtube|youtu\.be|vimeo|<video|<source|stream|media|manifest|contentUrl|fileUrl|videoUrl|hls|dash|drm|widevine)[^\n]{0,140})',
-                                        vr.text,
-                                        re.IGNORECASE,
-                                    ):
-                                        s = re.sub(r"\s+", " ", m_v.group(1)).strip()
-                                        if s not in v_snips:
-                                            v_snips.append(s)
-                                        if len(v_snips) >= 15:
-                                            break
-                                    print(f"[DEBUG] DocZoomViewer({cu}, status={vr.status_code}, len={len(vr.text)}) 단서:\n  " + "\n  ".join(v_snips))
-                                    if not v_snips:
-                                        print("[DEBUG] DocZoomViewer head: " + re.sub(r"\s+", " ", vr.text[:800]))
-                            elif not player_debug_logged:
-                                player_debug_logged = True
-                                print(f"[DEBUG] DocZoomViewer({cu}) status={vr.status_code} len={len(vr.text)}")
+                                    print(f"[DEBUG] DocZoomViewer({cu}, len={len(vr.text)}) body:\n  " + re.sub(r"\s+", " ", vr.text[1200:]))
                         except Exception as e:
                             if not player_debug_logged:
                                 player_debug_logged = True
@@ -492,17 +480,7 @@ def collect_course_lesson_videos(
                     try:
                         test_cu = "https://cms.kosin.ac.kr/DocZoomShareHub/ContentViewer/102001_mc7vlfl6oz5ekbd7?playeronly=true"
                         vr = session.get(test_cu, headers={"Referer": base_url + "/"}, timeout=20)
-                        v_snips = [
-                            re.sub(r"\s+", " ", m_v.group(1)).strip()
-                            for m_v in re.finditer(
-                                r'([^\n]{0,60}(?:mp4|m3u8|youtube|youtu\.be|vimeo|<video|<source|stream|media|manifest|contentUrl|fileUrl|videoUrl|hls|dash|drm|widevine)[^\n]{0,140})',
-                                vr.text,
-                                re.IGNORECASE,
-                            )
-                        ][:15]
-                        print(f"[DEBUG] DocZoomTest(status={vr.status_code}, len={len(vr.text)}) 단서:\n  " + "\n  ".join(v_snips))
-                        if not v_snips:
-                            print("[DEBUG] DocZoomTest head: " + re.sub(r"\s+", " ", vr.text[:800]))
+                        print(f"[DEBUG] DocZoomTest(len={len(vr.text)}) body:\n  " + re.sub(r"\s+", " ", vr.text[1200:]))
                     except Exception as e:
                         print(f"[DEBUG] DocZoomTest err={e}")
             except Exception:
