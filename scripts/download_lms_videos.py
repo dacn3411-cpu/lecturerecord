@@ -516,11 +516,15 @@ def download_video_file(session: requests.Session, item: Dict[str, str], out_dir
     url = item["url"]
     if ".mp4" in url.lower() and "youtube" not in url.lower():
         out_path = out_dir / f"{base_name}.mp4"
-        print(f"[INFO] MP4 직접 다운로드: {out_path.name}")
-        with session.get(url, stream=True, timeout=120) as r:
+        print(f"[INFO] MP4 직접 다운로드 시작: {out_path.name}")
+        dl_headers = {
+            "Referer": "https://cms.kosin.ac.kr/",
+            "User-Agent": str(session.headers.get("User-Agent", "Mozilla/5.0")),
+        }
+        with requests.get(url, headers=dl_headers, cookies=session.cookies, stream=True, timeout=120) as r:
             r.raise_for_status()
             with open(out_path, "wb") as f:
-                for chunk in r.iter_content(chunk_size=1024 * 256):
+                for chunk in r.iter_content(chunk_size=1024 * 512):
                     if chunk:
                         f.write(chunk)
         return out_path
@@ -576,15 +580,20 @@ def main() -> None:
             print(f"[DRY_RUN] {idx}. {item['week']}주차 | {item['title']} | {item['url']}")
         return
 
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     downloaded: List[Path] = []
-    for idx, item in enumerate(videos, 1):
-        try:
-            p = download_video_file(session, item, out_dir, idx)
-            if p and p.exists():
-                downloaded.append(p)
-                print(f"[SUCCESS] 저장 완료: {p.name} ({p.stat().st_size / (1024*1024):.1f} MB)")
-        except Exception as e:
-            print(f"[WARN] 영상 다운로드 오류 ({item['title']}): {e}")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        fut_map = {pool.submit(download_video_file, session, item, out_dir, idx): item for idx, item in enumerate(videos, 1)}
+        for fut in as_completed(fut_map):
+            item = fut_map[fut]
+            try:
+                p = fut.result()
+                if p and p.exists():
+                    downloaded.append(p)
+                    print(f"[SUCCESS] 저장 완료: {p.name} ({p.stat().st_size / (1024*1024):.1f} MB)")
+            except Exception as e:
+                print(f"[WARN] 영상 다운로드 오류 ({item['title']}): {e}")
 
     print(f"\n[RESULT] 총 {len(downloaded)}/{len(videos)}개 영상 다운로드 완료 → {out_dir}")
 
