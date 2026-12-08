@@ -406,13 +406,14 @@ def collect_course_lesson_videos(
             if (sched_id, cnts_id) in seen_cnts_pairs or not cnts_id:
                 continue
             seen_cnts_pairs.add((sched_id, cnts_id))
-            ctx = p_body[max(0, m.start() - 1500) : min(len(p_body), m.end() + 400)]
-            wk = parse_week_number(ctx)
+            wk_matches = re.findall(r"(\d{1,2})\s*주차", p_body[:m.start()])
+            wk = int(wk_matches[-1]) if wk_matches else parse_week_number(p_body[max(0, m.start() - 1500) : min(len(p_body), m.end() + 400)])
             title_m = re.search(r'>\s*([^<]{3,60})\s*</a>', p_body[max(0, m.start() - 200) : m.end() + 200])
             title = re.sub(r'\s+', ' ', title_m.group(1)).strip() if title_m else ""
             cnts_targets.append((sched_id, cnts_id, wk, title))
 
-    print(f"[INFO] HTML 내 moveLessonCntsView 대상 {len(cnts_targets)}건 발견")
+    wk9_targets = [t for t in cnts_targets if t[2] is None or t[2] >= start_week]
+    print(f"[INFO] HTML 내 moveLessonCntsView 대상 전체 {len(cnts_targets)}건 중 {start_week}주차~ 대상 {len(wk9_targets)}건")
     if not cnts_targets:
         for p_url, p_body in lesson_pages:
             if p_url.endswith("/lesson/lessonLect/lessonList"):
@@ -426,9 +427,7 @@ def collect_course_lesson_videos(
                 break
 
     player_debug_logged = False
-    for sched_id, cnts_id, wk, title in cnts_targets:
-        if wk is not None and wk < start_week:
-            continue
+    for sched_id, cnts_id, wk, title in wk9_targets:
         for ep in ("/lesson/lessonLect/Form/creLessonCntsView", "/lesson/lessonOpen/Form/creLessonCntsView"):
             full_ep = urljoin(base_url, ep)
             payload = {
@@ -453,18 +452,15 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    p_snips = []
-                    for m_p in re.finditer(
-                        r'([^\n]{0,50}(?:<video|<source|<iframe|kollus|xinics|vod|mp4|m3u8|cntsUrl|mediaUrl|player|stream)[^\n]{0,100})',
-                        pr.text,
-                        re.IGNORECASE,
-                    ):
-                        s = re.sub(r'\s+', ' ', m_p.group(1)).strip()
-                        if s not in p_snips:
-                            p_snips.append(s)
-                        if len(p_snips) >= 12:
-                            break
-                    print(f"[DEBUG] creLessonCntsView({ep}, wk={wk}, cnts={cnts_id}) 단서({len(pr.text)}자):\n  " + "\n  ".join(p_snips))
+                    ajax_urls = sorted(set(re.findall(r'["\'](/(?:lesson|cnts|vod|media|common)/[A-Za-z0-9_./?=&-]+)["\']', pr.text)))
+                    ajax_urls = [u for u in ajax_urls if not u.endswith((".js", ".css", ".png", ".jpg", ".svg"))]
+                    cnts_hits = [
+                        re.sub(r"\s+", " ", pr.text[max(0, m_c.start() - 60) : min(len(pr.text), m_c.end() + 140)]).strip()
+                        for m_c in re.finditer(re.escape(cnts_id), pr.text)
+                    ]
+                    print(f"[DEBUG] creLessonCntsView(wk={wk}, cnts={cnts_id}, title='{title}') AJAX={ajax_urls[:20]}")
+                    if cnts_hits:
+                        print("[DEBUG] cnts_id 문맥:\n  " + "\n  ".join(cnts_hits[:6]))
             except Exception:
                 pass
 
