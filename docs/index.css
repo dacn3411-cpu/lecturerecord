@@ -1250,6 +1250,139 @@ body {
   color: var(--accent-primary-text);
 }
 
+.course-pdf-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.course-pdf-box[hidden],
+.course-pdf-viewer[hidden] {
+  display: none;
+}
+
+.course-pdf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.course-pdf-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.course-pdf-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.course-pdf-item:hover,
+.course-pdf-item:focus-visible,
+.course-pdf-item.active {
+  border-color: var(--accent-primary);
+  background: var(--bg-surface-hover);
+}
+
+.course-pdf-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.course-pdf-tag {
+  font-size: 0.72rem;
+  color: var(--accent-primary-text);
+  white-space: nowrap;
+}
+
+.course-pdf-viewer {
+  margin-bottom: 16px;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.cpdf-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.cpdf-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cpdf-status {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.cpdf-pages {
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--bg-surface-hover);
+}
+
+.cpdf-page {
+  margin: 0 0 12px;
+}
+
+.cpdf-page canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.cpdf-page canvas.ready {
+  min-height: 0 !important;
+}
+
+.cpdf-page figcaption {
+  margin-top: 4px;
+  font-size: 0.74rem;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.cpdf-err {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
 .lecture-date-item {
   display: flex;
   align-items: center;

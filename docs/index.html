@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&family=JetBrains+Mono:wght@500;700&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="index.css?v=20261207a" />
+  <link rel="stylesheet" href="index.css?v=20261208a" />
   <script src="js/gateway.js?v=20261204"></script>
 </head>
 <body>
@@ -126,6 +126,9 @@
             <h3 id="lecture-date-course-title" class="lecture-step-title"></h3>
             <!-- 과목별 시험 대비 음성 (Drive '시험 대비 음성' 폴더, data/pdfs.json 의 audio) -->
             <div id="exam-audio-box" class="exam-audio-box" hidden></div>
+            <!-- 과목 강의자료 PDF (data/pdfs.json 의 files). 누르면 아래 뷰어에서 바로 봄 -->
+            <div id="course-pdf-box" class="course-pdf-box" hidden></div>
+            <div id="course-pdf-viewer" class="course-pdf-viewer" hidden></div>
             <div id="lecture-date-list" class="lecture-date-list"></div>
           </div>
 
@@ -735,6 +738,7 @@
   </div>
 
   <script src="js/lecture-title.js?v=20261204"></script>
-  <script src="app.js?v=20261207a"></script>
+  <script src="app.js?v=20261208a"></script>
+  <script type="module" src="js/course-pdf-viewer.js?v=20261208a"></script>
 </body>
 </html>
