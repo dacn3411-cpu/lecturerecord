@@ -197,11 +197,12 @@ def collect_course_lesson_videos(
     """해당 강의실의 학습목차/강의 페이지에서 start_week 주차 이상 영상 URL을 수집합니다."""
     headers = {"X-CSRF-TOKEN": csrf, "X-Requested-With": "XMLHttpRequest"}
     seed_urls = [
+        f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}",
         f"{base_url}/lesson/lessonLect/Form/mainLesson?crsCreCd={crs_cre_cd}",
         f"{base_url}/crs/creCrsLect/Form/classRoomMainForm?crsCreCd={crs_cre_cd}",
-        f"{base_url}/lesson/lessonHome/stdLessonStatusMain?crsCreCd={crs_cre_cd}",
     ]
 
+    exclude_kw = ("openlist", "enrlaplc", "scorelect", "classRoomCrsCreList".lower())
     discovered_api_urls: List[str] = []
     lesson_pages: List[Tuple[str, str]] = []
     visited = set()
@@ -213,9 +214,9 @@ def collect_course_lesson_videos(
                 continue
             visited.add(u)
             lesson_pages.append((u, r.text))
-            for m in re.finditer(r'["\'](/(?:lesson|crs|cnts|vod|media)[A-Za-z0-9_./?=&-]+)["\']', r.text):
+            for m in re.finditer(r'["\'](/(?:lesson|cnts|vod|media)[A-Za-z0-9_./?=&-]+)["\']', r.text):
                 p = m.group(1)
-                if p.endswith((".js", ".css", ".png", ".jpg", ".svg")):
+                if p.endswith((".js", ".css", ".png", ".jpg", ".svg")) or any(ex in p.lower() for ex in exclude_kw):
                     continue
                 full = urljoin(base_url, p)
                 if full not in visited and full not in discovered_api_urls:
@@ -225,8 +226,10 @@ def collect_course_lesson_videos(
 
     print(f"[INFO] 발견된 강의/콘텐츠 API {len(discovered_api_urls)}개 조회 중...")
     api_summary = []
-    for api_u in discovered_api_urls[:35]:
-        if api_u in visited:
+    api_queue = list(discovered_api_urls)
+    while api_queue and len(api_summary) < 55:
+        api_u = api_queue.pop(0)
+        if api_u in visited or any(ex in api_u.lower() for ex in exclude_kw):
             continue
         visited.add(api_u)
         try:
@@ -236,19 +239,18 @@ def collect_course_lesson_videos(
             if r.ok and r.text.strip():
                 lesson_pages.append((r.url, r.text))
                 api_summary.append(f"{api_u.replace(base_url, '')}({len(r.text)}자)")
-                # 2차 API(예: lessonScheduleList, lessonCntsList)도 추가 탐색
                 if not r.text.strip().startswith(("{", "[")):
                     for m2 in re.finditer(r'["\'](/(?:lesson|cnts|vod|media)[A-Za-z0-9_./?=&-]+)["\']', r.text):
                         p2 = m2.group(1)
-                        if p2.endswith((".js", ".css", ".png", ".jpg", ".svg")):
+                        if p2.endswith((".js", ".css", ".png", ".jpg", ".svg")) or any(ex in p2.lower() for ex in exclude_kw):
                             continue
                         u2 = urljoin(base_url, p2)
-                        if u2 not in visited and u2 not in discovered_api_urls:
-                            discovered_api_urls.append(u2)
+                        if u2 not in visited and u2 not in api_queue:
+                            api_queue.append(u2)
         except Exception:
             pass
     if api_summary:
-        print("[INFO] 응답 API 요약: " + ", ".join(api_summary[:15]))
+        print("[INFO] 응답 API 요약: " + ", ".join(api_summary[:20]))
 
     # 주차별 항목 및 플레이어/뷰어 URL 탐색
     video_items: List[Dict[str, str]] = []
