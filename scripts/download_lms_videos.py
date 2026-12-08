@@ -385,6 +385,82 @@ def collect_course_lesson_videos(
 
         _walk_lessons(jdata)
 
+    # 4) HTML lessonList에서 moveLessonCntsView(lessonScheduleId, lessonCntsId) / LESN_ ID 추출 후 creLessonCntsView 호출
+    seen_cnts_pairs = set()
+    cnts_targets: List[Tuple[str, str, Optional[int], str]] = []
+    for p_url, p_body in lesson_pages:
+        for m in re.finditer(
+            r"moveLessonCntsView\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]",
+            p_body,
+        ):
+            sched_id, cnts_id = m.group(1).strip(), m.group(2).strip()
+            if (sched_id, cnts_id) in seen_cnts_pairs or not cnts_id:
+                continue
+            seen_cnts_pairs.add((sched_id, cnts_id))
+            ctx = p_body[max(0, m.start() - 1500) : min(len(p_body), m.end() + 400)]
+            wk = parse_week_number(ctx)
+            title_m = re.search(r'>\s*([^<]{3,60})\s*</a>', p_body[max(0, m.start() - 200) : m.end() + 200])
+            title = re.sub(r'\s+', ' ', title_m.group(1)).strip() if title_m else ""
+            cnts_targets.append((sched_id, cnts_id, wk, title))
+
+    print(f"[INFO] HTML 내 moveLessonCntsView 대상 {len(cnts_targets)}건 발견")
+    if not cnts_targets:
+        for p_url, p_body in lesson_pages:
+            if p_url.endswith("/lesson/lessonLect/lessonList"):
+                snips = []
+                for m_w in re.finditer(r'([^\n]{0,60}(?:\d+\s*주차|LESN_|cnts|onclick)[^\n]{0,80})', p_body, re.IGNORECASE):
+                    s = re.sub(r'\s+', ' ', m_w.group(1)).strip()
+                    if s not in snips:
+                        snips.append(s)
+                    if len(snips) >= 12:
+                        break
+                if snips:
+                    print("[DEBUG] lessonList HTML 단서:\n  " + "\n  ".join(snips))
+                break
+
+    player_debug_logged = False
+    for sched_id, cnts_id, wk, title in cnts_targets:
+        if wk is not None and wk < start_week:
+            continue
+        for ep in ("/lesson/lessonLect/Form/creLessonCntsView", "/lesson/lessonOpen/Form/creLessonCntsView"):
+            full_ep = urljoin(base_url, ep)
+            payload = {
+                "crsCreCd": crs_cre_cd,
+                "lessonScheduleId": sched_id,
+                "lessonCntsId": cnts_id,
+                "csrfToken": csrf,
+            }
+            try:
+                pr = session.post(full_ep, data=payload, headers=headers, timeout=20)
+                if not pr.ok or not pr.text.strip():
+                    pr = session.get(f"{full_ep}?crsCreCd={crs_cre_cd}&lessonScheduleId={sched_id}&lessonCntsId={cnts_id}", timeout=20)
+                if not pr.ok or not pr.text.strip():
+                    continue
+                found = extract_media_urls_from_text(pr.text, base_url)
+                if found:
+                    for m_url in found:
+                        if m_url not in seen_media:
+                            seen_media.add(m_url)
+                            lbl = title or (f"{wk}주차_강의" if wk else f"강의영상_{len(video_items) + 1}")
+                            video_items.append({"week": str(wk or ""), "title": lbl, "url": m_url})
+                    break
+                elif not player_debug_logged:
+                    player_debug_logged = True
+                    p_snips = []
+                    for m_p in re.finditer(
+                        r'([^\n]{0,50}(?:<video|<source|<iframe|kollus|xinics|vod|mp4|m3u8|cntsUrl|mediaUrl|player|stream)[^\n]{0,100})',
+                        pr.text,
+                        re.IGNORECASE,
+                    ):
+                        s = re.sub(r'\s+', ' ', m_p.group(1)).strip()
+                        if s not in p_snips:
+                            p_snips.append(s)
+                        if len(p_snips) >= 12:
+                            break
+                    print(f"[DEBUG] creLessonCntsView({ep}, wk={wk}, cnts={cnts_id}) 단서({len(pr.text)}자):\n  " + "\n  ".join(p_snips))
+            except Exception:
+                pass
+
     return video_items
 
 
