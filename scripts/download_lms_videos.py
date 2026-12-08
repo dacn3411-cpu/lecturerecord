@@ -426,7 +426,12 @@ def collect_course_lesson_videos(
                     print(f"[DEBUG] lessonList sections({len(secs)}): {[re.sub(r'\\s+', ' ', s).strip() for s in secs[:15]]}")
                 break
 
+    import base64
     import uuid
+    try:
+        session.get(f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}", timeout=20)
+    except Exception:
+        pass
     form_headers = {
         "Referer": f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}",
         "Origin": base_url,
@@ -435,15 +440,21 @@ def collect_course_lesson_videos(
     for sched_id, cnts_id, wk, title in wk9_targets:
         for ep in ("/lesson/lessonLect/Form/mainLesson", "/lesson/lessonOpen/Form/mainLesson"):
             full_ep = urljoin(base_url, ep)
+            sid = str(uuid.uuid4())
             payload = {
                 "crsCreCd": crs_cre_cd,
-                "lessonScheduleId": sched_id,
                 "lessonCntsId": cnts_id,
-                "watchingSessionId": str(uuid.uuid4()),
+                "watchingSessionId": sid,
                 "csrfToken": csrf,
             }
             try:
                 pr = session.post(full_ep, data=payload, headers=form_headers, timeout=20)
+                if pr.ok and "classRoomMainForm" in pr.url:
+                    pr = session.get(
+                        f"{full_ep}?crsCreCd={crs_cre_cd}&lessonCntsId={cnts_id}&watchingSessionId={sid}",
+                        headers=form_headers,
+                        timeout=20,
+                    )
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
@@ -458,11 +469,20 @@ def collect_course_lesson_videos(
                             vr = session.get(cu, headers={"Referer": base_url + "/"}, timeout=20)
                             if vr.ok and vr.text:
                                 v_found = extract_media_urls_from_text(vr.text, cu)
+                                for m_b64 in re.finditer(
+                                    r"VideoPlayerWidgetViewModel\s*\(\s*['\"]([A-Za-z0-9+/=]{20,})['\"]",
+                                    vr.text,
+                                ):
+                                    try:
+                                        decoded = base64.b64decode(m_b64.group(1)).decode("utf-8", errors="ignore")
+                                        j_vm = json.loads(decoded)
+                                        v_url = str(j_vm.get("videoUrl") or "").strip()
+                                        if v_url and v_url not in v_found:
+                                            v_found.append(v_url)
+                                    except Exception:
+                                        pass
                                 if v_found:
                                     found.extend(v_found)
-                                elif not player_debug_logged:
-                                    player_debug_logged = True
-                                    print(f"[DEBUG] DocZoomViewer({cu}, len={len(vr.text)}) body:\n  " + re.sub(r"\s+", " ", vr.text[1200:]))
                         except Exception as e:
                             if not player_debug_logged:
                                 player_debug_logged = True
@@ -477,12 +497,6 @@ def collect_course_lesson_videos(
                 elif not player_debug_logged:
                     player_debug_logged = True
                     print(f"[DEBUG] mainLesson(wk={wk}, cnts={cnts_id}, ep={ep}, status={pr.status_code}, url={pr.url}, len={len(pr.text)}) cms_urls={cms_urls}")
-                    try:
-                        test_cu = "https://cms.kosin.ac.kr/DocZoomShareHub/ContentViewer/102001_mc7vlfl6oz5ekbd7?playeronly=true"
-                        vr = session.get(test_cu, headers={"Referer": base_url + "/"}, timeout=20)
-                        print(f"[DEBUG] DocZoomTest(len={len(vr.text)}) body:\n  " + re.sub(r"\s+", " ", vr.text[1200:]))
-                    except Exception as e:
-                        print(f"[DEBUG] DocZoomTest err={e}")
             except Exception:
                 pass
 
