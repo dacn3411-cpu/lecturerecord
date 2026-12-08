@@ -218,11 +218,28 @@ def analyze_lecture_audio_with_gemini(
         "required": ["transcript", "summary", "key_terms", "exam_highlights", "page_notes"],
     }
 
+    models_to_try = list(CANDIDATE_MODELS)
+    try:
+        listed = [
+            m.name.replace("models/", "")
+            for m in client.models.list()
+            if "gemini-" in getattr(m, "name", "")
+            and "generateContent" in (getattr(m, "supported_actions", None) or getattr(m, "supported_generation_methods", None) or [])
+        ]
+        for lm in listed:
+            if lm not in models_to_try and not any(x in lm for x in ("embedding", "imagen", "veo", "tts", "audio", "live", "thinking")):
+                models_to_try.append(lm)
+    except Exception:
+        pass
+
+    dead_models = set()
     last_err = None
-    for attempt in range(1, 3):
-        for model_name in CANDIDATE_MODELS:
+    for attempt in range(1, 4):
+        for model_name in models_to_try:
+            if model_name in dead_models:
+                continue
             try:
-                print(f"[INFO] Gemini 음성/슬라이드 분석 중: {model_name} ({lecture_title[:30]})")
+                print(f"[INFO] Gemini 음성/슬라이드 분석 중: {model_name} (시도 {attempt}, {lecture_title[:28]})")
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=[audio_part, prompt],
@@ -238,8 +255,15 @@ def analyze_lecture_audio_with_gemini(
                     return data
             except Exception as e:
                 last_err = e
-                print(f"[WARN] Gemini 분석 실패 ({model_name}): {str(e)[:200]}")
-                time.sleep(3)
+                err_s = str(e)
+                print(f"[WARN] Gemini 분석 실패 ({model_name}): {err_s[:180]}")
+                if "404" in err_s or "NOT_FOUND" in err_s:
+                    dead_models.add(model_name)
+                    continue
+                if "503" in err_s or "UNAVAILABLE" in err_s:
+                    time.sleep(15)
+                elif "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
+                    time.sleep(8)
         time.sleep(10 * attempt)
     raise RuntimeError(f"Gemini 분석 실패: {last_err}")
 
@@ -384,14 +408,34 @@ def process_video_to_study(
             return None
         audio_mp3 = extract_audio_mp3(video_path, tmp_dir / "audio.mp3")
         frame_ts = [(i + 1, ts) for i, (_, _, ts) in enumerate(kept_frames)]
-        analysis = analyze_lecture_audio_with_gemini(
-            api_key=api_key,
-            audio_path=audio_mp3,
-            course_name=course_name,
-            lecture_title=clean_title,
-            week=week,
-            frame_timestamps=frame_ts,
-        )
+        try:
+            analysis = analyze_lecture_audio_with_gemini(
+                api_key=api_key,
+                audio_path=audio_mp3,
+                course_name=course_name,
+                lecture_title=clean_title,
+                week=week,
+                frame_timestamps=frame_ts,
+            )
+        except Exception as gem_err:
+            print(f"[WARN] Gemini 분석 건너뜀(기본 캡쳐 PDF만 생성): {gem_err}")
+            analysis = {
+                "transcript": "",
+                "summary": [f"{clean_title} (강의 영상 캡쳐본 PDF)"],
+                "key_terms": [],
+                "exam_highlights": [],
+                "page_notes": [
+                    {
+                        "page": p_idx,
+                        "quote": f"{clean_title} ({ts})",
+                        "said": "",
+                        "timestamp": ts,
+                        "explanation": "",
+                        "exam": False,
+                    }
+                    for p_idx, ts in frame_ts
+                ],
+            }
 
     page_notes = analysis.get("page_notes") or []
     build_annotated_slide_pdf(kept_frames, page_notes, pdf_abs_path, clean_title)
