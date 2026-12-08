@@ -443,6 +443,42 @@ def collect_course_lesson_videos(
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
+                if not found:
+                    # DocZoomShareHub / CMS 뷰어 URL (예: const cntsUrl = "https://cms.kosin.ac.kr/DocZoomShareHub/ContentViewer/...")
+                    cms_urls = re.findall(
+                        r'https?://cms\.kosin\.ac\.kr/[^\s"\'<>\\]+',
+                        pr.text,
+                    )
+                    for cu in cms_urls:
+                        try:
+                            vr = session.get(cu, headers={"Referer": base_url + "/"}, timeout=20)
+                            if vr.ok and vr.text:
+                                v_found = extract_media_urls_from_text(vr.text, cu)
+                                if v_found:
+                                    found.extend(v_found)
+                                elif not player_debug_logged:
+                                    player_debug_logged = True
+                                    v_snips = []
+                                    for m_v in re.finditer(
+                                        r'([^\n]{0,60}(?:mp4|m3u8|youtube|youtu\.be|vimeo|<video|<source|stream|media|manifest|contentUrl|fileUrl|videoUrl|hls|dash|drm|widevine)[^\n]{0,140})',
+                                        vr.text,
+                                        re.IGNORECASE,
+                                    ):
+                                        s = re.sub(r"\s+", " ", m_v.group(1)).strip()
+                                        if s not in v_snips:
+                                            v_snips.append(s)
+                                        if len(v_snips) >= 15:
+                                            break
+                                    print(f"[DEBUG] DocZoomViewer({cu}, status={vr.status_code}, len={len(vr.text)}) 단서:\n  " + "\n  ".join(v_snips))
+                                    if not v_snips:
+                                        print("[DEBUG] DocZoomViewer head: " + re.sub(r"\s+", " ", vr.text[:800]))
+                            elif not player_debug_logged:
+                                player_debug_logged = True
+                                print(f"[DEBUG] DocZoomViewer({cu}) status={vr.status_code} len={len(vr.text)}")
+                        except Exception as e:
+                            if not player_debug_logged:
+                                player_debug_logged = True
+                                print(f"[DEBUG] DocZoomViewer({cu}) err={e}")
                 if found:
                     for m_url in found:
                         if m_url not in seen_media:
@@ -452,18 +488,7 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    snips = []
-                    for m_p in re.finditer(
-                        r'([^\n]{0,60}(?:<video|<source|<iframe|kollus|xinics|jwplayer|videojs|mp4|m3u8|youtube|youtu\.be|vimeo|cntsUrl|lessonCntsUrl|vod|stream|player)[^\n]{0,140})',
-                        pr.text,
-                        re.IGNORECASE,
-                    ):
-                        s = re.sub(r"\s+", " ", m_p.group(1)).strip()
-                        if s not in snips and not s.endswith((".js", ".css")):
-                            snips.append(s)
-                        if len(snips) >= 15:
-                            break
-                    print(f"[DEBUG] mainLesson(wk={wk}, cnts={cnts_id}, len={len(pr.text)}) 단서:\n  " + "\n  ".join(snips))
+                    print(f"[DEBUG] mainLesson(wk={wk}, cnts={cnts_id}) cms_urls={cms_urls}")
             except Exception:
                 pass
 
