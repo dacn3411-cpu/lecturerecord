@@ -454,6 +454,7 @@ def collect_course_lesson_videos(
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
                 cms_urls = re.findall(r'https?://cms\.kosin\.ac\.kr/[^\s"\'<>\\]+', pr.text) if not found else []
+                vm_title = ""
                 for cu in cms_urls:
                     try:
                         vr = session.get(cu, headers={"Referer": base_url + "/"}, timeout=20)
@@ -467,6 +468,8 @@ def collect_course_lesson_videos(
                                     decoded = base64.b64decode(m_b64.group(1)).decode("utf-8", errors="ignore")
                                     j_vm = json.loads(decoded)
                                     v_url = str(j_vm.get("videoUrl") or "").strip()
+                                    if not vm_title and j_vm.get("title"):
+                                        vm_title = str(j_vm.get("title")).strip()
                                     if v_url and v_url not in v_found:
                                         v_found.append(v_url)
                                 except Exception:
@@ -476,23 +479,25 @@ def collect_course_lesson_videos(
                     except Exception:
                         pass
                 if found:
-                    if not item_found and len(seen_media) == 0:
-                        # 첫 성공 페이지에서 clearSessionOnUnload() 함수 본문 확인
-                        m_cls = re.search(r"function\s+clearSessionOnUnload\s*\([^)]*\)\s*\{[\s\S]{0,1000}", pr.text)
-                        if m_cls:
-                            print("[DEBUG] clearSessionOnUnload JS:\n  " + re.sub(r"\s+", " ", m_cls.group(0)))
                     item_found.extend(found)
                     for m_url in found:
                         if m_url not in seen_media:
                             seen_media.add(m_url)
-                            lbl = title or (f"{wk}주차_강의" if wk else f"강의영상_{len(video_items) + 1}")
+                            lbl = title or vm_title or (f"{wk}주차_강의" if wk else f"강의영상_{len(video_items) + 1}")
                             video_items.append({"week": str(wk or ""), "title": lbl, "url": m_url})
                     break
-                elif len(seen_media) > 0 and ep == "/lesson/lessonLect/Form/mainLesson":
-                    alerts = re.findall(r"alert\(['\"]([^'\"]+)['\"]\)", pr.text)
-                    print(f"[DEBUG]   -> {wk}주차 실패 상세: status={pr.status_code}, url={pr.url}, len={len(pr.text)}, alerts={alerts[:3]}")
             except Exception:
                 pass
+            finally:
+                try:
+                    session.post(
+                        urljoin(base_url, "/lesson/lessonHome/clearWatchingSession"),
+                        data={"lessonCntsId": cnts_id, "watchingSessionId": sid, "csrfToken": csrf},
+                        headers=form_headers,
+                        timeout=10,
+                    )
+                except Exception:
+                    pass
         print(f"[INFO]   {wk}주차 '{title[:28]}': 추출 {len(item_found)}건")
 
     return video_items
