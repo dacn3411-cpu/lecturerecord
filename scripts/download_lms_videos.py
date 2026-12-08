@@ -168,16 +168,19 @@ def parse_week_number(text: str) -> Optional[int]:
 
 
 def extract_media_urls_from_text(raw_text: str, base_url: str) -> List[str]:
-    """HTML/JS/JSON 텍스트에서 영상 URL(mp4, m3u8, YouTube, Vimeo 등)을 추출합니다."""
+    """HTML/JS/JSON 텍스트에서 영상 URL(mp4, m3u8, YouTube, Vimeo, iframe/video 등)을 추출합니다."""
     urls: List[str] = []
     patterns = [
         r'https?://[^\s"\'<>\\]+\.(?:mp4|m3u8|webm|mov)(?:\?[^\s"\'<>\\]*)?',
         r'["\'](/[^\s"\'<>\\]+\.(?:mp4|m3u8|webm|mov)(?:\?[^\s"\'<>\\]*)?)["\']',
         r'https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|player\.vimeo\.com/video/)[^\s"\'<>\\]+',
+        r'<(?:iframe|video|source)[^>]+src=["\']([^"\']+)["\']',
     ]
     for pat in patterns:
         for m in re.finditer(pat, raw_text, re.IGNORECASE):
             val = m.group(1) if m.lastindex else m.group(0)
+            if val.endswith((".js", ".css", ".html", ".jsp", ".png", ".jpg", ".svg")):
+                continue
             full = urljoin(base_url, val)
             if full not in urls:
                 urls.append(full)
@@ -221,6 +224,7 @@ def collect_course_lesson_videos(
             print(f"[WARN] 강의실 페이지({u}) 조회 실패: {e}")
 
     print(f"[INFO] 발견된 강의/콘텐츠 API {len(discovered_api_urls)}개 조회 중...")
+    api_summary = []
     for api_u in discovered_api_urls[:35]:
         if api_u in visited:
             continue
@@ -231,8 +235,20 @@ def collect_course_lesson_videos(
                 r = session.get(api_u, headers={"X-CSRF-TOKEN": csrf}, timeout=20)
             if r.ok and r.text.strip():
                 lesson_pages.append((r.url, r.text))
+                api_summary.append(f"{api_u.replace(base_url, '')}({len(r.text)}자)")
+                # 2차 API(예: lessonScheduleList, lessonCntsList)도 추가 탐색
+                if not r.text.strip().startswith(("{", "[")):
+                    for m2 in re.finditer(r'["\'](/(?:lesson|cnts|vod|media)[A-Za-z0-9_./?=&-]+)["\']', r.text):
+                        p2 = m2.group(1)
+                        if p2.endswith((".js", ".css", ".png", ".jpg", ".svg")):
+                            continue
+                        u2 = urljoin(base_url, p2)
+                        if u2 not in visited and u2 not in discovered_api_urls:
+                            discovered_api_urls.append(u2)
         except Exception:
             pass
+    if api_summary:
+        print("[INFO] 응답 API 요약: " + ", ".join(api_summary[:15]))
 
     # 주차별 항목 및 플레이어/뷰어 URL 탐색
     video_items: List[Dict[str, str]] = []
