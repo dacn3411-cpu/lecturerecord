@@ -426,21 +426,20 @@ def collect_course_lesson_videos(
                     print(f"[DEBUG] lessonList sections({len(secs)}): {[re.sub(r'\\s+', ' ', s).strip() for s in secs[:15]]}")
                 break
 
+    import uuid
     player_debug_logged = False
     for sched_id, cnts_id, wk, title in wk9_targets:
-        for ep in ("/lesson/lessonLect/Form/creLessonCntsView", "/lesson/lessonOpen/Form/creLessonCntsView"):
+        for ep in ("/lesson/lessonLect/Form/mainLesson", "/lesson/lessonOpen/Form/mainLesson"):
             full_ep = urljoin(base_url, ep)
             payload = {
                 "crsCreCd": crs_cre_cd,
                 "lessonScheduleId": sched_id,
                 "lessonCntsId": cnts_id,
-                "subParam": "GRID",
+                "watchingSessionId": str(uuid.uuid4()),
                 "csrfToken": csrf,
             }
             try:
                 pr = session.post(full_ep, data=payload, headers=headers, timeout=20)
-                if not pr.ok or not pr.text.strip():
-                    pr = session.get(f"{full_ep}?crsCreCd={crs_cre_cd}&lessonScheduleId={sched_id}&lessonCntsId={cnts_id}&subParam=GRID", timeout=20)
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
@@ -453,13 +452,18 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    for pu, pb in lesson_pages:
-                        m_gs = re.search(r"function\s+goLessonStudy\s*\([^)]*\)\s*\{[\s\S]{0,2000}", pb)
-                        if m_gs:
-                            print("[DEBUG] goLessonStudy JS:\n  " + re.sub(r"\s+", " ", m_gs.group(0)))
+                    snips = []
+                    for m_p in re.finditer(
+                        r'([^\n]{0,60}(?:<video|<source|<iframe|kollus|xinics|jwplayer|videojs|mp4|m3u8|youtube|youtu\.be|vimeo|cntsUrl|lessonCntsUrl|vod|stream|player)[^\n]{0,140})',
+                        pr.text,
+                        re.IGNORECASE,
+                    ):
+                        s = re.sub(r"\s+", " ", m_p.group(1)).strip()
+                        if s not in snips and not s.endswith((".js", ".css")):
+                            snips.append(s)
+                        if len(snips) >= 15:
                             break
-                    else:
-                        print("[DEBUG] goLessonStudy 함수 본문을 lesson_pages에서 찾지 못함")
+                    print(f"[DEBUG] mainLesson(wk={wk}, cnts={cnts_id}, len={len(pr.text)}) 단서:\n  " + "\n  ".join(snips))
             except Exception:
                 pass
 
