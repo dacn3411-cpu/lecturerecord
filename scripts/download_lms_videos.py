@@ -476,14 +476,11 @@ def collect_course_lesson_videos(
                     except Exception:
                         pass
                 if found:
-                    if not item_found:
-                        # 첫 성공 페이지에서 watchingSession 종료/해제 관련 JS 확인
-                        ws_hits = [
-                            re.sub(r"\s+", " ", pr.text[max(0, m_w.start() - 60) : min(len(pr.text), m_w.end() + 180)]).strip()
-                            for m_w in re.finditer(r"(?:watchingSession|beforeunload|unload|videoTerminated)", pr.text, re.IGNORECASE)
-                        ]
-                        if ws_hits and len(seen_media) == 0:
-                            print("[DEBUG] watchingSession JS:\n  " + "\n  ".join(ws_hits[:5]))
+                    if not item_found and len(seen_media) == 0:
+                        # 첫 성공 페이지에서 clearSessionOnUnload() 함수 본문 확인
+                        m_cls = re.search(r"function\s+clearSessionOnUnload\s*\([^)]*\)\s*\{[\s\S]{0,1000}", pr.text)
+                        if m_cls:
+                            print("[DEBUG] clearSessionOnUnload JS:\n  " + re.sub(r"\s+", " ", m_cls.group(0)))
                     item_found.extend(found)
                     for m_url in found:
                         if m_url not in seen_media:
