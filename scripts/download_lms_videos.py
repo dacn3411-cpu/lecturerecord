@@ -454,12 +454,12 @@ def collect_course_lesson_videos(
                 elif not player_debug_logged:
                     player_debug_logged = True
                     for pu, pb in lesson_pages:
-                        m_otp = re.search(r"function\s+otpCertModal\s*\([^)]*\)\s*\{[\s\S]{0,2000}", pb)
-                        if m_otp:
-                            print("[DEBUG] otpCertModal JS:\n  " + re.sub(r"\s+", " ", m_otp.group(0)))
+                        m_gs = re.search(r"function\s+goLessonStudy\s*\([^)]*\)\s*\{[\s\S]{0,2000}", pb)
+                        if m_gs:
+                            print("[DEBUG] goLessonStudy JS:\n  " + re.sub(r"\s+", " ", m_gs.group(0)))
                             break
                     else:
-                        print("[DEBUG] otpCertModal 함수 본문을 lesson_pages에서 찾지 못함")
+                        print("[DEBUG] goLessonStudy 함수 본문을 lesson_pages에서 찾지 못함")
             except Exception:
                 pass
 
