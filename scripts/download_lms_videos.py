@@ -153,6 +153,10 @@ def find_course_code(session: requests.Session, base_url: str, csrf: str, target
                 best_dist, best_cd, best_ctx = candidates[0]
                 print(f"[INFO] '{target_course}' 강의코드 발견 ({endpoint}, 거리={best_dist}, 문맥='{best_ctx}'): {best_cd}")
                 return best_cd
+            elif target_course in body:
+                idx = body.find(target_course)
+                snip = re.sub(r"\s+", " ", body[max(0, idx - 500) : min(len(body), idx + 500)])
+                print(f"[DEBUG] '{target_course}' 주변 HTML ({endpoint}): {snip}")
         except Exception as e:
             print(f"[WARN] {endpoint} 조회 실패: {e}")
 
