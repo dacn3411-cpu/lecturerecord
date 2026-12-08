@@ -33,12 +33,10 @@ TRANSCRIPTS_DIR = ROOT_DIR / "transcripts"
 
 KST = timezone(timedelta(hours=9))
 CANDIDATE_MODELS = [
+    "gemini-3.1-flash-lite",
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
 ]
 
 
@@ -437,9 +435,9 @@ def process_video_to_study(
                 ],
             }
 
-    page_notes = analysis.get("page_notes") or []
-    build_annotated_slide_pdf(kept_frames, page_notes, pdf_abs_path, clean_title)
-    pdf_size = pdf_abs_path.stat().st_size
+        page_notes = analysis.get("page_notes") or []
+        build_annotated_slide_pdf(kept_frames, page_notes, pdf_abs_path, clean_title)
+        pdf_size = pdf_abs_path.stat().st_size
 
     recorded_date = datetime.now(KST).strftime("%Y-%m-%d")
     base_slug = safe_filename(f"{recorded_date}_{f'{week}주차_' if week else ''}{clean_title}")[:80]
