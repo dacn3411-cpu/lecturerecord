@@ -130,24 +130,29 @@ def find_course_code(session: requests.Session, base_url: str, csrf: str, target
                 if found:
                     return found[0]
 
-            # 2) HTML 형태인 경우: 강의코드(crsCreCd) 주변 문맥에서 과목명 매칭
-            for m_cd in re.finditer(r'([A-Za-z0-9_-]{8,30})', body):
-                pass
-            # <a ...> 또는 <div/li/tr> 블록 내 과목명과 코드 매칭
-            for m_block in re.finditer(
-                r'(?:crsCreCd=|crs|cre|room|class|lect|move|go)[A-Za-z0-9_]*\s*(?:=|\(\s*["\'])([A-Za-z0-9_-]{8,35})',
-                body,
-                re.IGNORECASE,
-            ):
-                cd = m_block.group(1)
-                start = max(0, m_block.start() - 300)
-                end = min(len(body), m_block.end() + 500)
-                snippet = re.sub(r"<[^>]+>", " ", body[start:end])
-                snippet_compact = re.sub(r"\s+", "", snippet).lower()
-                if target_compact in snippet_compact or normalize_course_name(snippet) == target_norm:
-                    if cd.lower() not in ("undefined", "null", "crscrecd", "cremypagelist", "lecactmypage"):
-                        print(f"[INFO] '{target_course}' 강의코드 발견 ({endpoint}): {cd}")
-                        return cd
+            # 2) HTML 형태인 경우: 과목명 위치에서 가장 가까운 강의코드(crsCreCd) 매칭
+            candidates: List[Tuple[int, str, str]] = []
+            for m_name in re.finditer(re.escape(target_course), body):
+                win_start = max(0, m_name.start() - 400)
+                win_end = min(len(body), m_name.end() + 400)
+                win = body[win_start:win_end]
+                name_pos = m_name.start() - win_start
+                for m_cd in re.finditer(
+                    r'(?:crsCreCd=|crsCreCd["\']?\s*[:=]\s*["\']|moveCreCrs\w*\(\s*["\'])([A-Za-z0-9_-]{8,35})',
+                    win,
+                    re.IGNORECASE,
+                ):
+                    cd = m_cd.group(1)
+                    if cd.lower() in ("undefined", "null", "crscrecd", "cremypagelist", "lecactmypage"):
+                        continue
+                    dist = abs(m_cd.start() - name_pos)
+                    ctx_clean = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", win[max(0, name_pos - 40) : min(len(win), name_pos + 60)])).strip()
+                    candidates.append((dist, cd, ctx_clean))
+            if candidates:
+                candidates.sort(key=lambda x: x[0])
+                best_dist, best_cd, best_ctx = candidates[0]
+                print(f"[INFO] '{target_course}' 강의코드 발견 ({endpoint}, 거리={best_dist}, 문맥='{best_ctx}'): {best_cd}")
+                return best_cd
         except Exception as e:
             print(f"[WARN] {endpoint} 조회 실패: {e}")
 
@@ -407,15 +412,13 @@ def collect_course_lesson_videos(
     if not cnts_targets:
         for p_url, p_body in lesson_pages:
             if p_url.endswith("/lesson/lessonLect/lessonList"):
-                snips = []
-                for m_w in re.finditer(r'([^\n]{0,60}(?:\d+\s*주차|LESN_|cnts|onclick)[^\n]{0,80})', p_body, re.IGNORECASE):
-                    s = re.sub(r'\s+', ' ', m_w.group(1)).strip()
-                    if s not in snips:
-                        snips.append(s)
-                    if len(snips) >= 12:
-                        break
-                if snips:
-                    print("[DEBUG] lessonList HTML 단서:\n  " + "\n  ".join(snips))
+                m9 = re.search(r"9\s*주차", p_body)
+                if m9:
+                    snip9 = re.sub(r"\s+", " ", p_body[max(0, m9.start() - 100) : min(len(p_body), m9.start() + 1200)])
+                    print(f"[DEBUG] lessonList 9주차 HTML: {snip9}")
+                else:
+                    secs = re.findall(r"<section[^>]*>(.*?)</section>", p_body, re.DOTALL)
+                    print(f"[DEBUG] lessonList sections({len(secs)}): {[re.sub(r'\\s+', ' ', s).strip() for s in secs[:15]]}")
                 break
 
     player_debug_logged = False
