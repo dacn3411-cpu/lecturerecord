@@ -469,12 +469,19 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    # creLessonCntsView 내부에서 실제 플레이어/URL/kollus/youtube/mp4/room 호출부 확인
-                    room_ctx = [
-                        re.sub(r"\s+", " ", pr.text[max(0, m_r.start() - 120) : min(len(pr.text), m_r.end() + 260)]).strip()
-                        for m_r in re.finditer(r"(?:lessonLect/room|kollus|xinics|jwplayer|videojs|plyr|youtube|vimeo|\.mp4|\.m3u8|vodPlay|cntsPlay|playMovie)", pr.text, re.IGNORECASE)
-                    ]
-                    print(f"[DEBUG] creLessonCntsView(wk={wk}, cnts={cnts_id}) 플레이어 단서({len(room_ctx)}건):\n  " + "\n  ".join(room_ctx[:10]))
+                    # lessonListForm의 moveLessonCntsView 함수 본문 확인
+                    for _, pb in lesson_pages:
+                        m_fn = re.search(r"function\s+moveLessonCntsView\s*\([^)]*\)\s*\{[\s\S]{0,900}", pb)
+                        if m_fn:
+                            print("[DEBUG] moveLessonCntsView JS:\n  " + re.sub(r"\s+", " ", m_fn.group(0)))
+                            break
+                    # creLessonCntsView 안에 실제 강의 제목이 들어있는지, 어떤 태그로 렌더링되는지 확인
+                    short_t = title.split(":")[0][:12] if title else ""
+                    if short_t and short_t in pr.text:
+                        idx_t = pr.text.find(short_t)
+                        print("[DEBUG] creLessonCntsView 제목 주변:\n  " + re.sub(r"\s+", " ", pr.text[max(0, idx_t - 300) : min(len(pr.text), idx_t + 900)]))
+                    else:
+                        print(f"[DEBUG] creLessonCntsView 안에 제목('{short_t}') 없음 — 파라미터 미일치 가능성")
             except Exception:
                 pass
 
