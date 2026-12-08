@@ -138,7 +138,7 @@ def find_course_code(session: requests.Session, base_url: str, csrf: str, target
                 win = body[win_start:win_end]
                 name_pos = m_name.start() - win_start
                 for m_cd in re.finditer(
-                    r'(?:crsCreCd=|crsCreCd["\']?\s*[:=]\s*["\']|moveCreCrs\w*\(\s*["\'])([A-Za-z0-9_-]{8,35})',
+                    r'(?:crsCreCd=|crsCreCd["\']?\s*[:=]\s*["\']|moveCreCrs\w*\(\s*["\']|classRoomMain\(\s*["\']|moveClassRoomMain\([^,]+,\s*["\'])([A-Za-z0-9_-]{8,35})',
                     win,
                     re.IGNORECASE,
                 ):
