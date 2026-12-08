@@ -252,6 +252,42 @@ def collect_course_lesson_videos(
     if api_summary:
         print("[INFO] 응답 API 요약: " + ", ".join(api_summary[:20]))
 
+    # 진단: lessonList 및 플레이어 호출 패턴 확인
+    for p_url, p_body in lesson_pages:
+        if "lessonList" in p_url and not p_url.endswith("Form"):
+            s_body = p_body.strip()
+            if s_body.startswith(("{", "[")):
+                try:
+                    jd = json.loads(s_body)
+                    if isinstance(jd, dict):
+                        print(f"[DEBUG] {p_url.replace(base_url, '')} JSON keys: {list(jd.keys())[:15]}")
+                        for k, v in jd.items():
+                            if isinstance(v, list) and v and isinstance(v[0], dict):
+                                print(f"[DEBUG]   {k}[0] keys: {list(v[0].keys())[:20]}")
+                    elif isinstance(jd, list) and jd and isinstance(jd[0], dict):
+                        print(f"[DEBUG] {p_url.replace(base_url, '')} list[0] keys: {list(jd[0].keys())[:20]}")
+                except Exception:
+                    pass
+            else:
+                print(f"[DEBUG] {p_url.replace(base_url, '')} HTML head: {re.sub(r'\\s+', ' ', s_body[:300])}")
+
+    js_hints = []
+    for p_url, p_body in lesson_pages:
+        for m_js in re.finditer(
+            r'([^\n]{0,40}(?:lessonCnts|viewLesson|playVod|openCnts|kollus|xinics|vodUrl|mediaUrl|cntsUrl|lessonView|lessonPop|videoPlay)[^\n]{0,80})',
+            p_body,
+            re.IGNORECASE,
+        ):
+            snip = re.sub(r'\s+', ' ', m_js.group(1)).strip()
+            if snip not in js_hints:
+                js_hints.append(snip)
+            if len(js_hints) >= 15:
+                break
+        if len(js_hints) >= 15:
+            break
+    if js_hints:
+        print("[DEBUG] 플레이어/콘텐츠 단서:\n  " + "\n  ".join(js_hints))
+
     # 주차별 항목 및 플레이어/뷰어 URL 탐색
     video_items: List[Dict[str, str]] = []
     seen_media = set()
