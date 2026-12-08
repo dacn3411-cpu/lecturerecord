@@ -456,7 +456,7 @@ def collect_course_lesson_videos(
                     for pu, pb in lesson_pages:
                         if "lessonList" in pu and not pu.endswith("Form") and cnts_id in pb:
                             ic = pb.find(cnts_id)
-                            print("[DEBUG] lessonList 카드 하단:\n  " + re.sub(r"\s+", " ", pb[ic + 500 : min(len(pb), ic + 2800)]))
+                            print("[DEBUG] lessonList content bottom:\n  " + re.sub(r"\s+", " ", pb[ic + 2700 : min(len(pb), ic + 4200)]))
                             break
             except Exception:
                 pass
