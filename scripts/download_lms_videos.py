@@ -479,7 +479,7 @@ def collect_course_lesson_videos(
                     short_t = title.split(":")[0][:12] if title else ""
                     if short_t and short_t in pr.text:
                         idx_t = pr.text.find(short_t)
-                        print("[DEBUG] creLessonCntsView 제목 주변:\n  " + re.sub(r"\s+", " ", pr.text[max(0, idx_t - 300) : min(len(pr.text), idx_t + 900)]))
+                        print("[DEBUG] creLessonCntsView 본문:\n  " + re.sub(r"\s+", " ", pr.text[idx_t : min(len(pr.text), idx_t + 3500)]))
                     else:
                         print(f"[DEBUG] creLessonCntsView 안에 제목('{short_t}') 없음 — 파라미터 미일치 가능성")
             except Exception:
