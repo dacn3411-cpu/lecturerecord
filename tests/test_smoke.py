@@ -1270,6 +1270,63 @@ class TestEnrolledCourseFilter(unittest.TestCase):
         self.assertEqual(len(state["tasks"]), 2)
 
 
+class TestRecordingDateFromFile(unittest.TestCase):
+    """늦게 Drive에 올린 녹음도 파일에 적힌 녹음 날짜(mvhd)로 강의 날짜를 잡는지."""
+
+    def setUp(self):
+        import ast
+        from typing import Optional
+
+        import pytz
+
+        tree = ast.parse(MAIN_SCRIPT.read_text(encoding="utf-8"))
+        ns = {"re": re, "pytz": pytz, "datetime": datetime, "timedelta": timedelta, "Path": Path,
+              "Optional": Optional, "KST": pytz.timezone("Asia/Seoul")}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "MP4_EPOCH":
+                exec(compile(ast.Module([node], []), str(MAIN_SCRIPT), "exec"), ns)
+        for name in ("read_mp4_creation_date", "has_explicit_recording_date", "dated_recording_path"):
+            ns[name] = _load_function(MAIN_SCRIPT, name, ns)
+        self.ns = ns
+
+    def _m4a(self, when_utc, version=0):
+        secs = int((when_utc - datetime(1904, 1, 1, tzinfo=timezone.utc)).total_seconds())
+        width = 8 if version == 1 else 4
+        mvhd = b"mvhd" + bytes([version, 0, 0, 0]) + secs.to_bytes(width, "big") * 2 + b"\x00" * 80
+        return b"\x00\x00\x00\x20ftypM4A " + b"\x00" * 5000 + b"moov" + mvhd
+
+    def test_read_mp4_creation_date(self):
+        import tempfile
+
+        cases = [
+            (datetime(2026, 12, 7, 6, 56, 2, tzinfo=timezone.utc), 0, "2026-12-07"),
+            (datetime(2026, 12, 7, 16, 30, tzinfo=timezone.utc), 0, "2026-12-08"),  # 한국 시각으로 다음 날
+            (datetime(2026, 11, 30, 1, 0, tzinfo=timezone.utc), 1, "2026-11-30"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for when, version, expected in cases:
+                with self.subTest(when=when, version=version):
+                    f = Path(tmp) / "정신 1.m4a"
+                    f.write_bytes(self._m4a(when, version))
+                    self.assertEqual(self.ns["read_mp4_creation_date"](f), expected)
+            empty = Path(tmp) / "x.m4a"
+            empty.write_bytes(b"no atoms here")
+            self.assertIsNone(self.ns["read_mp4_creation_date"](empty))
+
+    def test_dated_recording_path(self):
+        base = Path("recordings")
+        cases = [
+            ("정신 1.m4a", "2026-12-07", "2026-12-07_정신 1.m4a"),
+            ("정신2.m4a", "2026-12-07", "2026-12-07_정신2.m4a"),
+            ("음성 261207_163832.m4a", "2026-12-07", "음성 261207_163832.m4a"),
+            ("2026-12-01_삼킴재활 11주차.m4a", "2026-12-07", "2026-12-01_삼킴재활 11주차.m4a"),
+            ("ADL 12.m4a", None, "ADL 12.m4a"),
+        ]
+        for name, real, expected in cases:
+            with self.subTest(name=name):
+                self.assertEqual(self.ns["dated_recording_path"](base / name, name, real).name, expected)
+
+
 class TestFullLectureNotes(unittest.TestCase):
     """강의 전체 정리 노트: 전사본 헤더 제거, 저장 경로, 제목 단계 내리기, 프롬프트."""
 

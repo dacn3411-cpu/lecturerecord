@@ -159,6 +159,71 @@ def normalize_course_name(raw_course: str) -> str:
     return cleaned
 
 
+MP4_EPOCH = datetime(1904, 1, 1, tzinfo=pytz.utc)
+
+
+def read_mp4_creation_date(path: Path) -> Optional[str]:
+    """m4a·mp4 녹음 안에 적힌 녹음 시각(mvhd)을 한국 날짜 'YYYY-MM-DD'로. 없으면 None.
+
+    Drive에 늦게 올리면 Drive 수정일이 녹음 날짜와 달라서, 파일에 적힌 날짜를 먼저 씁니다.
+    """
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as fh:
+            head = fh.read(4 * 1024 * 1024)
+            tail = b""
+            if size > len(head):
+                fh.seek(max(len(head), size - 4 * 1024 * 1024))
+                tail = fh.read()
+    except OSError:
+        return None
+    for blob in (tail, head):
+        idx = blob.find(b"mvhd")
+        if idx < 0 or len(blob) < idx + 20:
+            continue
+        version = blob[idx + 4]
+        if version == 1:
+            secs = int.from_bytes(blob[idx + 8 : idx + 16], "big")
+        else:
+            secs = int.from_bytes(blob[idx + 8 : idx + 12], "big")
+        if not secs:
+            continue
+        when = (MP4_EPOCH + timedelta(seconds=secs)).astimezone(KST)
+        if 2020 <= when.year <= 2100:
+            return when.strftime("%Y-%m-%d")
+    return None
+
+
+def has_explicit_recording_date(name: str) -> bool:
+    """파일 이름에 녹음 날짜가 이미 있는지 (2026-12-07_…, 20261207, 삼성 녹음 '음성 261207_163832')."""
+    return bool(
+        re.search(r"20\d{2}[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])", name)
+        or re.search(r"(?<!\d)\d{6}[_-]\d{6}(?!\d)", name)
+    )
+
+
+def dated_recording_path(local_path: Path, original_name: str, real_date: Optional[str]) -> Path:
+    """이름에 날짜가 없던 녹음이면 파일에 적힌 녹음 날짜를 앞에 붙인 경로를 돌려줍니다."""
+    if not real_date or has_explicit_recording_date(original_name):
+        return local_path
+    return local_path.parent / f"{real_date}_{original_name}"
+
+
+def apply_recording_date(local_path: Path, original_name: str) -> Path:
+    """받은 녹음 파일 이름을 실제 녹음 날짜로 맞춥니다 (실패하면 그대로)."""
+    new_path = dated_recording_path(local_path, original_name, read_mp4_creation_date(local_path))
+    if new_path != local_path:
+        try:
+            if new_path.exists():
+                new_path.unlink()
+            local_path.rename(new_path)
+            print(f"[INFO] 녹음 날짜를 파일 정보에서 읽어 이름을 맞췄습니다: {new_path.name}")
+            return new_path
+        except OSError as e:
+            print(f"[WARN] 녹음 날짜로 이름 바꾸기 실패 ({original_name}): {e}")
+    return local_path
+
+
 def parse_course_and_date(file_path: Path, override_course: str = "") -> Dict[str, str]:
     """
     Infers course name and recording date from directory structure, filename prefix (e.g. ADL -> 일상생활활동, 아진/아동 진단 -> 장애아동진단 및 평가),
@@ -1503,6 +1568,7 @@ def pull_from_google_drive(state: Dict[str, Any]) -> None:
                                 done = False
                                 while not done:
                                     _, done = downloader.next_chunk()
+                            local_path = apply_recording_date(local_path, f_name)
 
                             downloaded_drive_ids[f_id] = {
                                 "name": f_name,
@@ -1598,6 +1664,16 @@ def pull_from_google_drive(state: Dict[str, Any]) -> None:
                     for chunk in r.iter_content(chunk_size=65536):
                         if chunk:
                             f.write(chunk)
+            if local_filename != f_name:
+                # Drive 수정일 대신 파일에 적힌 녹음 날짜가 있으면 그걸로 (늦게 올린 녹음)
+                real_date = read_mp4_creation_date(local_path)
+                if real_date and real_date != mod_date_str:
+                    fixed = dated_recording_path(local_path.parent / f_name, f_name, real_date)
+                    if fixed.exists():
+                        fixed.unlink()
+                    local_path.rename(fixed)
+                    print(f"[INFO] 녹음 날짜를 Drive 수정일({mod_date_str}) 대신 파일 정보({real_date})로 맞췄습니다.")
+                    local_path, local_filename, mod_date_str = fixed, fixed.name, real_date
             downloaded_drive_ids[f_id] = {
                 "name": f_name,
                 "recorded_date": mod_date_str,
