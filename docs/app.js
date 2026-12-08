@@ -1627,23 +1627,71 @@ function selectLectureCourse(course) {
   lectureBrowserState.course = course;
   lectureBrowserState.lectureIds = [];
   renderExamAudio(course);
+  renderCoursePdfs(course);
   renderLectureDateList(course);
   showLectureDateStep();
 }
 
 /* ---------------- 강좌별 강의 보기: 시험 대비 음성 ---------------- */
 const EXAM_AUDIO_PROXY = 'https://lr-drive.dacn3411.workers.dev';
-let examAudioCache = null;
+let pdfIndexPromise = null;
+
+/** data/pdfs.json 을 한 번만 받아 { files, audio } 로 돌려줍니다. */
+function loadPdfIndexOnce() {
+  if (!pdfIndexPromise) {
+    pdfIndexPromise = fetch(`data/pdfs.json?t=${Date.now()}`)
+      .then((resp) => (resp.ok ? resp.json() : {}))
+      .then((d) => ({ files: d.files || [], audio: d.audio || [] }))
+      .catch(() => {
+        pdfIndexPromise = null;
+        return { files: [], audio: [] };
+      });
+  }
+  return pdfIndexPromise;
+}
 
 async function loadExamAudioList() {
-  if (examAudioCache) return examAudioCache;
-  try {
-    const resp = await fetch(`data/pdfs.json?t=${Date.now()}`);
-    examAudioCache = resp.ok ? (await resp.json()).audio || [] : [];
-  } catch (e) {
-    examAudioCache = [];
-  }
-  return examAudioCache;
+  return (await loadPdfIndexOnce()).audio;
+}
+
+/* ---------------- 강좌별 강의 보기: 강의자료 PDF ---------------- */
+async function renderCoursePdfs(course) {
+  const box = document.getElementById('course-pdf-box');
+  const viewer = document.getElementById('course-pdf-viewer');
+  if (!box) return;
+  box.hidden = true;
+  box.innerHTML = '';
+  if (viewer && window.LRCoursePdf) window.LRCoursePdf.close();
+  const files = (await loadPdfIndexOnce()).files.filter((f) => sameCourseName(f.course, course));
+  if (lectureBrowserState.course !== course || !files.length) return;
+  const slides = files.filter((f) => f.kind !== 'book');
+  const books = files.filter((f) => f.kind === 'book');
+  const item = (f) =>
+    `<button type="button" class="course-pdf-item" data-pdf-id="${escapeHtml(f.id)}">
+      <span class="course-pdf-icon" aria-hidden="true">${f.kind === 'book' ? '📕' : '📄'}</span>
+      <span class="course-pdf-name">${escapeHtml(f.name.replace(/\.pdf$/i, ''))}</span>
+      ${f.kind === 'book' ? '<span class="course-pdf-tag">교재</span>' : ''}
+    </button>`;
+  box.innerHTML = `
+    <div class="course-pdf-head">
+      <h4 class="exam-audio-title">📄 강의자료 PDF</h4>
+      <span class="exam-audio-sub">${files.length}개 · 누르면 아래에서 바로 열려요</span>
+    </div>
+    <div class="course-pdf-list">${slides.map(item).join('')}${books.map(item).join('')}</div>`;
+  box.hidden = false;
+  box.querySelector('.course-pdf-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('.course-pdf-item[data-pdf-id]');
+    if (!btn || !viewer) return;
+    const file = files.find((f) => f.id === btn.dataset.pdfId);
+    if (!file) return;
+    box.querySelectorAll('.course-pdf-item').forEach((b) => b.classList.toggle('active', b === btn));
+    if (window.LRCoursePdf) {
+      window.LRCoursePdf.open(file, viewer);
+    } else {
+      viewer.hidden = false;
+      viewer.textContent = 'PDF 보기를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.';
+    }
+  });
 }
 
 function sameCourseName(a, b) {
