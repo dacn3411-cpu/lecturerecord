@@ -443,6 +443,18 @@ def collect_course_lesson_videos(
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
+                if not found:
+                    for room_ep in ("/lesson/lessonLect/room/url", "/lesson/lessonLect/room"):
+                        try:
+                            rr = session.post(urljoin(base_url, room_ep), data=payload, headers=headers, timeout=20)
+                            if rr.ok and rr.text.strip():
+                                room_found = extract_media_urls_from_text(rr.text, base_url)
+                                if room_found:
+                                    found.extend(room_found)
+                                elif not player_debug_logged:
+                                    print(f"[DEBUG] {room_ep} 응답({len(rr.text)}자): {re.sub(r'\\s+', ' ', rr.text[:500])}")
+                        except Exception:
+                            pass
                 if found:
                     for m_url in found:
                         if m_url not in seen_media:
@@ -454,13 +466,7 @@ def collect_course_lesson_videos(
                     player_debug_logged = True
                     ajax_urls = sorted(set(re.findall(r'["\'](/(?:lesson|cnts|vod|media|common)/[A-Za-z0-9_./?=&-]+)["\']', pr.text)))
                     ajax_urls = [u for u in ajax_urls if not u.endswith((".js", ".css", ".png", ".jpg", ".svg"))]
-                    cnts_hits = [
-                        re.sub(r"\s+", " ", pr.text[max(0, m_c.start() - 60) : min(len(pr.text), m_c.end() + 140)]).strip()
-                        for m_c in re.finditer(re.escape(cnts_id), pr.text)
-                    ]
                     print(f"[DEBUG] creLessonCntsView(wk={wk}, cnts={cnts_id}, title='{title}') AJAX={ajax_urls[:20]}")
-                    if cnts_hits:
-                        print("[DEBUG] cnts_id 문맥:\n  " + "\n  ".join(cnts_hits[:6]))
             except Exception:
                 pass
 
