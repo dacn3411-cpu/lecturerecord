@@ -434,32 +434,16 @@ def collect_course_lesson_videos(
                 "crsCreCd": crs_cre_cd,
                 "lessonScheduleId": sched_id,
                 "lessonCntsId": cnts_id,
+                "subParam": "GRID",
                 "csrfToken": csrf,
             }
             try:
                 pr = session.post(full_ep, data=payload, headers=headers, timeout=20)
                 if not pr.ok or not pr.text.strip():
-                    pr = session.get(f"{full_ep}?crsCreCd={crs_cre_cd}&lessonScheduleId={sched_id}&lessonCntsId={cnts_id}", timeout=20)
+                    pr = session.get(f"{full_ep}?crsCreCd={crs_cre_cd}&lessonScheduleId={sched_id}&lessonCntsId={cnts_id}&subParam=GRID", timeout=20)
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
-                if not found:
-                    for room_ep in ("/lesson/lessonLect/room/url", "/lesson/lessonLect/room", "/lesson/lessonHome/mixattendInfo"):
-                        try:
-                            rr = session.post(urljoin(base_url, room_ep), data=payload, headers=headers, timeout=20)
-                            if not rr.ok or not rr.text.strip():
-                                rr = session.get(f"{urljoin(base_url, room_ep)}?crsCreCd={crs_cre_cd}&lessonScheduleId={sched_id}&lessonCntsId={cnts_id}", timeout=20)
-                            if rr.ok and rr.text.strip():
-                                room_found = extract_media_urls_from_text(rr.text, base_url)
-                                if room_found:
-                                    found.extend(room_found)
-                                elif not player_debug_logged:
-                                    print(f"[DEBUG] {room_ep} ({rr.status_code}, {len(rr.text)}자): {re.sub(r'\\s+', ' ', rr.text[:400])}")
-                            elif not player_debug_logged:
-                                print(f"[DEBUG] {room_ep} status={rr.status_code} len={len(rr.text)}")
-                        except Exception as e:
-                            if not player_debug_logged:
-                                print(f"[DEBUG] {room_ep} err={e}")
                 if found:
                     for m_url in found:
                         if m_url not in seen_media:
@@ -469,19 +453,12 @@ def collect_course_lesson_videos(
                     break
                 elif not player_debug_logged:
                     player_debug_logged = True
-                    # lessonListForm의 moveLessonCntsView 함수 본문 확인
-                    for _, pb in lesson_pages:
-                        m_fn = re.search(r"function\s+moveLessonCntsView\s*\([^)]*\)\s*\{[\s\S]{0,900}", pb)
-                        if m_fn:
-                            print("[DEBUG] moveLessonCntsView JS:\n  " + re.sub(r"\s+", " ", m_fn.group(0)))
-                            break
-                    # creLessonCntsView 안에 실제 강의 제목이 들어있는지, 어떤 태그로 렌더링되는지 확인
                     short_t = title.split(":")[0][:12] if title else ""
                     if short_t and short_t in pr.text:
                         idx_t = pr.text.find(short_t)
-                        print("[DEBUG] creLessonCntsView 본문:\n  " + re.sub(r"\s+", " ", pr.text[idx_t : min(len(pr.text), idx_t + 3500)]))
+                        print("[DEBUG] creLessonCntsView 앞부분(플레이어 영역):\n  " + re.sub(r"\s+", " ", pr.text[max(0, idx_t - 4000) : idx_t]))
                     else:
-                        print(f"[DEBUG] creLessonCntsView 안에 제목('{short_t}') 없음 — 파라미터 미일치 가능성")
+                        print(f"[DEBUG] creLessonCntsView 안에 제목('{short_t}') 없음")
             except Exception:
                 pass
 
