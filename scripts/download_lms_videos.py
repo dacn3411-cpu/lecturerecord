@@ -428,21 +428,18 @@ def collect_course_lesson_videos(
 
     import base64
     import uuid
-    try:
-        session.get(f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}", timeout=20)
-    except Exception:
-        pass
     form_headers = {
         "Referer": f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}",
         "Origin": base_url,
     }
-    player_debug_logged = False
     for sched_id, cnts_id, wk, title in wk9_targets:
+        item_found: List[str] = []
         for ep in ("/lesson/lessonLect/Form/mainLesson", "/lesson/lessonOpen/Form/mainLesson"):
             full_ep = urljoin(base_url, ep)
             sid = str(uuid.uuid4())
             payload = {
                 "crsCreCd": crs_cre_cd,
+                "lessonScheduleId": sched_id,
                 "lessonCntsId": cnts_id,
                 "watchingSessionId": sid,
                 "csrfToken": csrf,
@@ -450,55 +447,45 @@ def collect_course_lesson_videos(
             try:
                 pr = session.post(full_ep, data=payload, headers=form_headers, timeout=20)
                 if pr.ok and "classRoomMainForm" in pr.url:
-                    pr = session.get(
-                        f"{full_ep}?crsCreCd={crs_cre_cd}&lessonCntsId={cnts_id}&watchingSessionId={sid}",
-                        headers=form_headers,
-                        timeout=20,
-                    )
+                    # 세션 상태 갱신 후 재시도
+                    session.get(f"{base_url}/lesson/lessonLect/Form/lessonListForm?crsCreCd={crs_cre_cd}", timeout=20)
+                    pr = session.post(full_ep, data=payload, headers=form_headers, timeout=20)
                 if not pr.ok or not pr.text.strip():
                     continue
                 found = extract_media_urls_from_text(pr.text, base_url)
-                if not found:
-                    # DocZoomShareHub / CMS 뷰어 URL (예: const cntsUrl = "https://cms.kosin.ac.kr/DocZoomShareHub/ContentViewer/...")
-                    cms_urls = re.findall(
-                        r'https?://cms\.kosin\.ac\.kr/[^\s"\'<>\\]+',
-                        pr.text,
-                    )
-                    for cu in cms_urls:
-                        try:
-                            vr = session.get(cu, headers={"Referer": base_url + "/"}, timeout=20)
-                            if vr.ok and vr.text:
-                                v_found = extract_media_urls_from_text(vr.text, cu)
-                                for m_b64 in re.finditer(
-                                    r"VideoPlayerWidgetViewModel\s*\(\s*['\"]([A-Za-z0-9+/=]{20,})['\"]",
-                                    vr.text,
-                                ):
-                                    try:
-                                        decoded = base64.b64decode(m_b64.group(1)).decode("utf-8", errors="ignore")
-                                        j_vm = json.loads(decoded)
-                                        v_url = str(j_vm.get("videoUrl") or "").strip()
-                                        if v_url and v_url not in v_found:
-                                            v_found.append(v_url)
-                                    except Exception:
-                                        pass
-                                if v_found:
-                                    found.extend(v_found)
-                        except Exception as e:
-                            if not player_debug_logged:
-                                player_debug_logged = True
-                                print(f"[DEBUG] DocZoomViewer({cu}) err={e}")
+                cms_urls = re.findall(r'https?://cms\.kosin\.ac\.kr/[^\s"\'<>\\]+', pr.text) if not found else []
+                for cu in cms_urls:
+                    try:
+                        vr = session.get(cu, headers={"Referer": base_url + "/"}, timeout=20)
+                        if vr.ok and vr.text:
+                            v_found = extract_media_urls_from_text(vr.text, cu)
+                            for m_b64 in re.finditer(
+                                r"VideoPlayerWidgetViewModel\s*\(\s*['\"]([A-Za-z0-9+/=]{20,})['\"]",
+                                vr.text,
+                            ):
+                                try:
+                                    decoded = base64.b64decode(m_b64.group(1)).decode("utf-8", errors="ignore")
+                                    j_vm = json.loads(decoded)
+                                    v_url = str(j_vm.get("videoUrl") or "").strip()
+                                    if v_url and v_url not in v_found:
+                                        v_found.append(v_url)
+                                except Exception:
+                                    pass
+                            if v_found:
+                                found.extend(v_found)
+                    except Exception:
+                        pass
                 if found:
+                    item_found.extend(found)
                     for m_url in found:
                         if m_url not in seen_media:
                             seen_media.add(m_url)
                             lbl = title or (f"{wk}주차_강의" if wk else f"강의영상_{len(video_items) + 1}")
                             video_items.append({"week": str(wk or ""), "title": lbl, "url": m_url})
                     break
-                elif not player_debug_logged:
-                    player_debug_logged = True
-                    print(f"[DEBUG] mainLesson(wk={wk}, cnts={cnts_id}, ep={ep}, status={pr.status_code}, url={pr.url}, len={len(pr.text)}) cms_urls={cms_urls}")
             except Exception:
                 pass
+        print(f"[INFO]   {wk}주차 '{title[:28]}': 추출 {len(item_found)}건")
 
     return video_items
 
