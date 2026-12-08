@@ -1,0 +1,50 @@
+name: Download CyberCampus Lecture Videos
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_name:
+        description: '다운로드할 과목명'
+        required: true
+        default: '명작의 탄생'
+      start_week:
+        description: '시작 주차 (예: 9)'
+        required: true
+        default: '9'
+
+jobs:
+  download_videos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies & yt-dlp
+        run: |
+          pip install -r requirements.txt yt-dlp
+
+      - name: Download Lecture Videos from CyberCampus
+        env:
+          LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
+          LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
+          LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
+          TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
+          START_WEEK: ${{ github.event.inputs.start_week }}
+          DOWNLOAD_DIR: downloads
+        run: |
+          python scripts/download_lms_videos.py
+
+      - name: Upload Downloaded Videos as Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lms-videos-${{ github.event.inputs.start_week }}plus
+          path: downloads/
+          if-no-files-found: warn
+          retention-days: 14
