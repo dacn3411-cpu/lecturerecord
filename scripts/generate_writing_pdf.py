@@ -37,7 +37,7 @@ def generate_200char_writing(api_key: str, lecture: Dict[str, Any], note_text: s
     prompt = f"""다음 대학 강의 내용을 읽고, 사이버캠퍼스 '학습활동 글쓰기'에 제출할 학생 소감/요약 글을 작성하세요.
 
 [조건]
-- 분량: 공백 포함 **190자 ~ 215자** (반드시 200자 안팎으로 맞출 것)
+- 분량: 공백 포함 **185자 ~ 210자** (반드시 200자 안팎, 220자를 넘기지 말 것)
 - 문체: 자연스러운 대학생의 학습 소감 및 핵심 요약체 ("~했습니다.", "~배웠습니다.", "~인상 깊었습니다." 등)
 - 강의의 구체적인 작품명, 작가/건축가, 핵심 개념을 반드시 포함할 것
 - 제목, 글자수 표기, 불릿 없이 **본문 1문단만** 출력할 것
@@ -58,6 +58,11 @@ def generate_200char_writing(api_key: str, lecture: Dict[str, Any], note_text: s
             )
             txt = re.sub(r"\s+", " ", (resp.text or "").strip())
             if len(txt) >= 120:
+                if len(txt) > 220:
+                    # 220자 초과 시 215자 이내 마지막 마침표에서 자연스럽게 자르기
+                    cut = txt[:215].rfind(".")
+                    if cut >= 150:
+                        txt = txt[: cut + 1]
                 return txt
         except Exception as e:
             print(f"[WARN] {model_name} 실패: {str(e)[:150]}")
@@ -65,6 +70,28 @@ def generate_200char_writing(api_key: str, lecture: Dict[str, Any], note_text: s
     # 폴백: 요약 문장 조합
     fallback = " ".join(lecture.get("summary") or [])
     return fallback[:210]
+
+
+def extract_week_and_session(lec: Dict[str, Any]) -> tuple[int, int] | None:
+    candidates = [
+        str(lec.get("lecture_title", "")),
+        str(lec.get("file_name", "")),
+        str(lec.get("note_path", "")),
+        str(lec.get("note_file", "")),
+        str(lec.get("transcript_path", "")),
+    ]
+    joined = " | ".join(candidates)
+    # 1) "11주차", "11 주차" 우선
+    m_wk = re.search(r"(\d{1,2})\s*주차", joined)
+    # 2) "11-1", "11-2", "14_1" 등 차시 표기
+    m_ses = re.search(r"(?<!\d)(\d{1,2})[-_](\d{1,2})(?!\d)", joined)
+    if m_wk:
+        wk = int(m_wk.group(1))
+        ses = int(m_ses.group(2)) if (m_ses and int(m_ses.group(1)) == wk) else 0
+        return (wk, ses)
+    if m_ses:
+        return (int(m_ses.group(1)), int(m_ses.group(2)))
+    return None
 
 
 def build_selectable_text_pdf(items: List[Dict[str, str]], out_pdf: Path) -> None:
@@ -133,27 +160,33 @@ def main() -> None:
         sys.exit(1)
 
     course_name = os.environ.get("TARGET_COURSE_NAME", "명작의 탄생").strip()
+    course_norm = re.sub(r"\s+", "", course_name)
     start_week = int(os.environ.get("START_WEEK", "11") or "11")
     end_week = int(os.environ.get("END_WEEK", "14") or "14")
     out_pdf = Path(os.environ.get("OUT_PDF", str(ROOT_DIR / "out" / "명작의탄생_11_14주차_학습활동_글쓰기.pdf")))
 
     data = json.loads(LECTURES_JSON.read_text(encoding="utf-8"))
-    target_lecs = []
-    for lec in data.get("lectures", []):
-        if lec.get("course_name") != course_name:
-            continue
-        m = re.search(r"(\d{1,2})\s*주차", str(lec.get("lecture_title", "")))
-        if not m:
-            continue
-        wk = int(m.group(1))
-        if start_week <= wk <= end_week:
-            target_lecs.append((wk, lec))
+    course_lecs = [
+        lec for lec in data.get("lectures", [])
+        if course_norm in re.sub(r"\s+", "", str(lec.get("course_name", "")))
+    ]
+    print(f"[INFO] '{course_name}' 전체 강의 {len(course_lecs)}개 확인")
 
-    target_lecs.sort(key=lambda x: (x[0], str(x[1].get("lecture_title", ""))))
+    target_lecs = []
+    for lec in course_lecs:
+        parsed = extract_week_and_session(lec)
+        if not parsed:
+            print(f"[WARN] 주차 파싱 실패: title={lec.get('lecture_title')} file={lec.get('file_name')}")
+            continue
+        wk, ses = parsed
+        if start_week <= wk <= end_week:
+            target_lecs.append((wk, ses, lec))
+
+    target_lecs.sort(key=lambda x: (x[0], x[1], str(x[2].get("lecture_title", ""))))
     print(f"[INFO] 대상 강의 {len(target_lecs)}개")
 
     results: List[Dict[str, str]] = []
-    for wk, lec in target_lecs:
+    for wk, ses, lec in target_lecs:
         note_rel = lec.get("note_path") or lec.get("note_file") or ""
         note_txt = (ROOT_DIR / note_rel).read_text(encoding="utf-8") if note_rel and (ROOT_DIR / note_rel).exists() else ""
         writing = generate_200char_writing(api_key, lec, note_txt)
