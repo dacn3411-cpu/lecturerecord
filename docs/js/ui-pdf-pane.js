@@ -353,6 +353,31 @@ export function createPdfPaneController({
     zoomFitBtn.textContent = `${Math.round((scale / 1.25) * 100)}%`;
     // 100% 보다 크게 보면 칸 너비를 넘어 커지고, 칸 안에서 스크롤합니다
     canvasWrap?.classList.toggle('is-zoomed', scale > 1.25);
+    fitCanvasToWrap();
+  }
+
+  /**
+   * 100% 이하일 때 슬라이드 한 장이 칸 안에 통째로 보이게 높이도 맞춥니다
+   * (넓은 화면에서는 교수님 설명 칸과 높이를 나눠 써서, 폭만 맞추면 아래가 잘렸음).
+   * 휴대폰처럼 칸이 내용 높이만큼 늘어나는 배치에서는 폭만 맞춥니다.
+   */
+  function fitCanvasToWrap() {
+    if (!canvasWrap || !canvas) return;
+    const wrapGrows = getComputedStyle(canvasWrap).flexGrow !== '0';
+    if (scale > 1.25 || !wrapGrows || canvasWrap.hidden) {
+      canvas.style.maxHeight = '';
+      return;
+    }
+    const h = canvasWrap.clientHeight - 8;
+    canvas.style.maxHeight = h > 120 ? `${h}px` : '';
+  }
+
+  if (canvasWrap && typeof ResizeObserver === 'function') {
+    let fitTimer = 0;
+    new ResizeObserver(() => {
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(fitCanvasToWrap, 60);
+    }).observe(canvasWrap);
   }
 
   function renderMatches() {
