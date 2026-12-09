@@ -1199,6 +1199,16 @@ mark.term-hit {
   background: var(--bg-elevated);
 }
 
+/* 「노트/시험」 탭 맨 위에 놓인 교수님 설명 */
+.subtab-panel .prof-notes {
+  flex: none;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  margin: 0 0 14px;
+}
+
 .prof-notes-head {
   display: flex;
   align-items: baseline;
