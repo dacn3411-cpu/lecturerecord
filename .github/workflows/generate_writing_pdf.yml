@@ -1,0 +1,58 @@
+name: Generate Selectable Writing Activity PDF
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_name:
+        description: '과목명'
+        required: true
+        default: '명작의 탄생'
+      start_week:
+        description: '시작 주차'
+        required: true
+        default: '11'
+      end_week:
+        description: '끝 주차'
+        required: true
+        default: '14'
+
+jobs:
+  build_pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies & Korean Font
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum
+          pip install -r requirements.txt pymupdf
+
+      - name: Connect Private Data Repository (Read-only)
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          scripts/ci/data_repo.sh setup
+
+      - name: Generate 200-char Writing PDF
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
+          START_WEEK: ${{ github.event.inputs.start_week }}
+          END_WEEK: ${{ github.event.inputs.end_week }}
+          OUT_PDF: out/명작의탄생_11_14주차_학습활동_글쓰기.pdf
+        run: |
+          python scripts/generate_writing_pdf.py
+
+      - name: Upload Writing PDF Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: writing-activity-pdf
+          path: out/명작의탄생_11_14주차_학습활동_글쓰기.pdf
+          retention-days: 7
