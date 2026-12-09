@@ -525,8 +525,8 @@ def update_pdf_index(folder_ids, index_path: Path, sa_json: str = "", normalize_
         return len(old_entries)
     all_entries: List[Dict[str, Any]] = []
     all_audio: List[Dict[str, Any]] = []
-    # 이번에 읽지 않는 폴더(비밀값이 하나만 빠진 경우 등)에서 나온 기존 항목은 지우지 않고 둡니다
-    all_entries.extend(o for o in old_entries if o.get("root") and o.get("root") not in roots)
+    # 이번에 읽지 않는 폴더(비밀값이 하나만 빠진 경우 등)에서 나온 기존 항목과 저장소 내 생성 PDF(repo_path)는 지우지 않고 둡니다
+    all_entries.extend(o for o in old_entries if o.get("repo_path") or (o.get("root") and o.get("root") not in roots))
     all_audio.extend(o for o in old_audio if o.get("root") and o.get("root") not in roots)
     for root in roots:
         try:

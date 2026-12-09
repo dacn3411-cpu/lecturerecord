@@ -564,8 +564,39 @@ def repair_lecture_paths() -> int:
             fixed += 1
     if fixed:
         save_json(LECTURES_JSON, lectures_data)
-    print(f"[INFO] lectures.json 경로 보정 완료: {fixed}건")
-    return fixed
+
+    # pdfs.json 에서 누락된 slide_pdfs (repo_path) 항목 복구
+    pdfs_data = load_json(PDFS_JSON, {"files": []})
+    pdf_files = list(pdfs_data.get("files") or [])
+    existing_ids = {f.get("id") for f in pdf_files if isinstance(f, dict)}
+    restored_pdfs = 0
+    if SLIDE_PDFS_DIR.exists():
+        for pdf_file in sorted(SLIDE_PDFS_DIR.glob("lms_*.pdf")):
+            lid = pdf_file.stem
+            if lid in existing_ids:
+                continue
+            note_meta = load_json(PDFNOTES_DIR / f"{lid}.json", {})
+            pdf_name = str(note_meta.get("pdf_name") or pdf_file.name)
+            course = str(note_meta.get("course_name") or "명작의 탄생")
+            rec_date = str(note_meta.get("recorded_date") or "")
+            wk, _ = parse_week_and_title(pdf_name)
+            pdf_files.append({
+                "id": lid,
+                "name": pdf_name,
+                "course": course,
+                "week": wk,
+                "date": rec_date,
+                "size": pdf_file.stat().st_size,
+                "repo_path": f"data/slide_pdfs/{pdf_file.name}",
+            })
+            existing_ids.add(lid)
+            restored_pdfs += 1
+    if restored_pdfs:
+        pdfs_data["files"] = pdf_files
+        save_json(PDFS_JSON, pdfs_data)
+
+    print(f"[INFO] lectures.json 경로 보정 {fixed}건, pdfs.json 슬라이드 PDF 복구 {restored_pdfs}건")
+    return fixed + restored_pdfs
 
 
 def main() -> None:
