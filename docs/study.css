@@ -548,6 +548,7 @@ html, body {
 
 #pdf-canvas {
   max-width: 100%;
+  width: auto;
   height: auto;
   border-radius: 4px;
   box-shadow: var(--shadow-card);
