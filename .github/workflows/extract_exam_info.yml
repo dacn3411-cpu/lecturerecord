@@ -1,0 +1,47 @@
+name: Extract Final Exam Info
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_name:
+        description: "과목명"
+        required: false
+        default: "명작의 탄생"
+
+jobs:
+  extract_exam:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: |
+          pip install --no-cache-dir google-genai
+
+      - name: Connect Private Data Repository (Read-only)
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          bash scripts/ci/data_repo.sh setup
+
+      - name: Extract Exam Info Report
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OUT_MD: out/exam_info.md
+        run: |
+          python3 scripts/ci/event_env.py \
+            TARGET_COURSE_NAME=inputs.course_name \
+            -- python3 scripts/extract_exam_info.py
+
+      - name: Upload Exam Info Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exam-info-report
+          path: out/exam_info.md
+          retention-days: 7
