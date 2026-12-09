@@ -60,12 +60,13 @@ jobs:
           DOWNLOAD_DIR: downloads
         run: |
           mkdir -p downloads
-          if [ -n "$SOURCE_RUN_ID" ]; then
+          if [ "$SOURCE_RUN_ID" = "repair" ]; then
+            echo "Repair mode: skipping video download"
+          elif [ -n "$SOURCE_RUN_ID" ]; then
             gh run download "$SOURCE_RUN_ID" -D downloads
           else
             python scripts/download_lms_videos.py
           fi
-          ls -lh downloads/
 
       - name: Analyze Videos, Build Annotated Slide PDFs & Update Study Data
         env:
@@ -73,8 +74,13 @@ jobs:
           TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
           VIDEO_DIR: downloads
           LMS_STUDY_FORCE: ${{ github.event.inputs.force }}
+          SOURCE_RUN_ID: ${{ github.event.inputs.source_run_id }}
         run: |
-          python scripts/lms_video_to_study.py
+          if [ "$SOURCE_RUN_ID" = "repair" ]; then
+            python scripts/lms_video_to_study.py --repair
+          else
+            python scripts/lms_video_to_study.py
+          fi
 
       - name: Commit & Push to Private Data Repository
         env:

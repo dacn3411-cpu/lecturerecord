@@ -472,8 +472,9 @@ def process_video_to_study(
         "summary": analysis.get("summary") or [],
         "key_terms": analysis.get("key_terms") or [],
         "exam_highlights": analysis.get("exam_highlights") or [],
-        "note_file": note_rel,
-        "transcript_file": transcript_rel,
+        "note_path": note_rel,
+        "transcript_path": transcript_rel,
+        "has_transcript": True,
         "source_file": f"lms/{safe_filename(course_name)}/{video_path.name}",
     })
     lectures_data["lectures"] = lectures_list
@@ -542,7 +543,36 @@ def process_video_to_study(
     return lecture_id
 
 
+def repair_lecture_paths() -> int:
+    """note_file/transcript_file 로 저장된 기존 lms_ 항목을 웹 로더가 읽는 note_path/transcript_path 로 보정합니다."""
+    lectures_data = load_json(LECTURES_JSON, {"lectures": []})
+    fixed = 0
+    for lec in lectures_data.get("lectures", []):
+        if not isinstance(lec, dict):
+            continue
+        changed = False
+        if not lec.get("note_path") and lec.get("note_file"):
+            lec["note_path"] = lec.pop("note_file")
+            changed = True
+        if not lec.get("transcript_path") and lec.get("transcript_file"):
+            lec["transcript_path"] = lec.pop("transcript_file")
+            changed = True
+        if lec.get("transcript_path") and not lec.get("has_transcript"):
+            lec["has_transcript"] = True
+            changed = True
+        if changed:
+            fixed += 1
+    if fixed:
+        save_json(LECTURES_JSON, lectures_data)
+    print(f"[INFO] lectures.json 경로 보정 완료: {fixed}건")
+    return fixed
+
+
 def main() -> None:
+    if "--repair" in sys.argv:
+        repair_lecture_paths()
+        return
+
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         print("[ERROR] GEMINI_API_KEY 환경변수가 필요합니다.")
