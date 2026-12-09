@@ -139,6 +139,7 @@ export function createPdfPaneController({
   let profRenderSeq = 0;
   /** @type {Record<string, object>} PDF별 시험범위 (data/pdfnotes/exam_ranges.json) */
   let examRanges = {};
+  // 시험범위 막대는 사용자 요청으로 화면에서 뺐습니다. '시험범위만 보기'로 이전/다음이 막히지 않게 항상 전체 쪽을 넘깁니다.
   let examOnly = false;
   /** @type {object | null} 교재 연결 (data/booknotes/<강의 id>.json) */
   let bookNotes = null;
