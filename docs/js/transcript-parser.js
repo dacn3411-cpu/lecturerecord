@@ -8,6 +8,8 @@ const META_DATE_RE = /^-\s*\*\*녹음\s*일자\*\*\s*:\s*(.+)$/;
 const META_COURSE_RE = /^-\s*\*\*과목명\*\*\s*:\s*(.+)$/;
 const META_SOURCE_RE = /^-\s*\*\*원본\s*파일\*\*\s*:\s*(.+)$/;
 const TIMESTAMP_RE = /^\[(\d{1,3}:\d{2}(?::\d{2})?)\]\s*(.*)$/;
+const INLINE_TS_RE = /\[(\d{1,3}:\d{2}(?::\d{2})?)\]/g;
+const MIN_SEGMENT_CHARS = 80;
 
 /**
  * Convert a `[MM:SS]` or `[HH:MM:SS]` timestamp string into total seconds.
@@ -77,27 +79,43 @@ export function parseTranscriptMarkdown(mdText) {
     const trimmed = rawLine.trim();
 
     // Parse timestamped segment start
-    const tsMatch = TIMESTAMP_RE.exec(trimmed);
-    if (tsMatch) {
-      if (current) {
-        current.text = current.text.trim();
-        segments.push(current);
+    // 시각 표시가 줄 맨 앞뿐 아니라 문장 사이에 섞여 있는 전사본도 있어 줄 안의 모든 [시각]에서 나눕니다.
+    // 다만 문장 사이 [시각]으로 너무 잘게(몇 글자씩) 쪼개지지 않게 앞 문단이 MIN_SEGMENT_CHARS 보다 짧으면 이어 붙입니다.
+    if (current || TIMESTAMP_RE.test(trimmed)) {
+      if (!trimmed || trimmed === '---') continue;
+      INLINE_TS_RE.lastIndex = 0;
+      let last = 0;
+      let m;
+      const pieces = [];
+      while ((m = INLINE_TS_RE.exec(trimmed))) {
+        pieces.push({ before: trimmed.slice(last, m.index), timestamp: m[1] });
+        last = m.index + m[0].length;
       }
-      const timestamp = tsMatch[1];
-      current = {
-        id: `seg-${segments.length}`,
-        timestamp,
-        seconds: parseTimestampSeconds(timestamp),
-        text: tsMatch[2].trim(),
-      };
-      continue;
-    }
-
-    // Continuation lines inside an active segment
-    if (current) {
-      if (trimmed && trimmed !== '---') {
+      const tail = trimmed.slice(last);
+      if (!pieces.length) {
         current.text = current.text ? `${current.text}\n${trimmed}` : trimmed;
+        continue;
       }
+      pieces.forEach((piece, i) => {
+        const before = piece.before.trim();
+        if (before && current) current.text = current.text ? `${current.text}${i === 0 ? '\n' : ' '}${before}` : before;
+        // 줄 맨 앞의 [시각]은 항상 새 문단, 문장 사이 [시각]은 앞 문단이 짧으면 이어 붙입니다
+        const atLineStart = i === 0 && !before;
+        const tooShort = !atLineStart && current && current.text.replace(/\s+/g, '').length < MIN_SEGMENT_CHARS;
+        if (tooShort) return;
+        if (current) {
+          current.text = current.text.trim();
+          segments.push(current);
+        }
+        current = {
+          id: `seg-${segments.length}`,
+          timestamp: piece.timestamp,
+          seconds: parseTimestampSeconds(piece.timestamp),
+          text: '',
+        };
+      });
+      const rest = tail.trim();
+      if (rest) current.text = current.text ? `${current.text} ${rest}` : rest;
       continue;
     }
 

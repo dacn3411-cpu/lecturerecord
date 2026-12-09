@@ -375,6 +375,15 @@ async function bootstrap() {
   syncSidebarToggle();
   mobileQuery.addEventListener?.('change', syncSidebarToggle);
 
+  // 녹음이 재생되는 동안 전사본이 지금 나오는 문단을 따라갑니다 (이 강의 녹음일 때만)
+  const profAudioEl = document.getElementById('prof-audio');
+  const profAudioLabel = document.getElementById('prof-audio-label');
+  profAudioEl?.addEventListener('timeupdate', () => {
+    const driveId = activeLecture ? audioDriveIdForLecture(activeLecture, recordingNames) : '';
+    if (!driveId || (profAudioLabel?.dataset.driveId || '') !== driveId) return;
+    studyPane.followTime(profAudioEl.currentTime);
+  });
+
   lectureAudioBtn?.addEventListener('click', () => {
     const ok = pdfPane.playLectureAudio(lectureAudioBtn.dataset.driveId || '');
     if (!ok) showToast('이 강의 녹음을 찾지 못했어요.');
