@@ -83,3 +83,16 @@ test('parseTranscriptMarkdown handles HH:MM:SS and multi-line continuation segme
     text: '한 시간 넘은 세그먼트입니다.\n세그먼트 계속.',
   });
 });
+
+test('parseTranscriptMarkdown splits on timestamps inside a line and merges tiny pieces', () => {
+  const long = '가'.repeat(90);
+  const md = [
+    '# 🎙️ 2026-11-30 | [감각과인지재활] 기억 (전체 전사본)',
+    '',
+    `[00:00] ${long} [01:10] 짧음 [01:15] ${long} [02:40] 마지막 문단`,
+  ].join('\n');
+  const { segments } = parseTranscriptMarkdown(md);
+  assert.deepEqual(segments.map((s) => s.timestamp), ['00:00', '01:10', '02:40']);
+  assert.equal(segments[1].text, `짧음 ${long}`);
+  assert.equal(segments[2].seconds, 160);
+});

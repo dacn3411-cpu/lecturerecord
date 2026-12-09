@@ -6,6 +6,7 @@
 import { loadTranscript } from './data-loader.js';
 import { exportStudyMarkdown } from './study-store.js';
 import { extractSearchTerms } from './matcher.js';
+import { timestampToSeconds } from './pdf-notes.js';
 
 /**
  * Escape HTML special characters for safe DOM rendering.
@@ -100,6 +101,34 @@ export function createStudyPaneController({ store, getCurrentPage, onJumpToPage,
   let currentNotes = [];
   let currentBookmarks = [];
   let currentLoadSeq = 0;
+  // 사용자가 전사본을 직접 스크롤하면 잠깐(6초) 자동 따라가기를 멈춥니다
+  let followPausedUntil = 0;
+
+  /**
+   * 녹음 재생 위치(초)에 맞춰 전사본의 그 문단을 표시하고 화면 가운데로 옮깁니다.
+   * 문단을 눌러 재생하면 2초 앞부터 나오므로 2.5초 여유를 둬 누른 문단이 바로 표시되게 합니다.
+   */
+  function followTime(sec) {
+    if (!Number.isFinite(sec) || !activeSegments.length) return;
+    let cur = null;
+    let curSec = -1;
+    for (const seg of activeSegments) {
+      const t = timestampToSeconds(seg.timestamp);
+      if (t == null || t > sec + 2.5 || t < curSec) continue;
+      cur = seg;
+      curSec = t;
+    }
+    if (!cur || cur.id === activeSegmentId) return;
+    activeSegmentId = cur.id;
+    activeTimestamp = cur.timestamp;
+    transcriptContent.querySelectorAll('.active-segment').forEach((el) => el.classList.remove('active-segment'));
+    const el = transcriptContent.querySelector(`[data-segment-id="${CSS.escape(cur.id)}"]`);
+    if (!el) return;
+    el.classList.add('active-segment');
+    if (!panels.transcript.hidden && Date.now() > followPausedUntil) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
 
   function switchSubTab(tabName) {
     tabBtns.forEach((btn) => {
@@ -340,6 +369,9 @@ export function createStudyPaneController({ store, getCurrentPage, onJumpToPage,
     });
 
     transcriptSearch.addEventListener('input', () => renderTranscript());
+    ['wheel', 'touchmove', 'keydown'].forEach((type) => {
+      panels.transcript.addEventListener(type, () => { followPausedUntil = Date.now() + 6000; }, { passive: true });
+    });
 
     transcriptContent.addEventListener('click', async (e) => {
       const jumpBtn = e.target.closest('[data-jump-page]');
@@ -433,6 +465,7 @@ export function createStudyPaneController({ store, getCurrentPage, onJumpToPage,
   return {
     init,
     setLecture,
+    followTime,
     addQuickBookmark,
     setMatchMaps: (maps) => {
       segmentToPages = maps?.segmentToPages instanceof Map ? maps.segmentToPages : new Map();
