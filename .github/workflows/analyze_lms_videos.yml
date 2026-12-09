@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   analyze_videos:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -51,9 +52,6 @@ jobs:
       - name: Fetch Downloaded Videos (Artifact or CyberCampus)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
-          LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
-          LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
           TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
           START_WEEK: ${{ github.event.inputs.start_week }}
           SOURCE_RUN_ID: ${{ github.event.inputs.source_run_id }}

@@ -9,7 +9,6 @@ on:
       - kakao_message
       - kakao_export
       - kakao_drive
-      - cybercampus_sync
       - lecture_delete
       - manual_task
   schedule:
@@ -17,13 +16,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: '동기화 대상 (all / cybercampus / kakao_drive / kakao_text)'
+        description: '동기화 대상 (all / kakao_drive / kakao_text)'
         required: true
         default: 'all'
         type: choice
         options:
           - all
-          - cybercampus
           - kakao_drive
           - kakao_text
       room_name:
@@ -31,7 +29,7 @@ on:
         required: false
         default: ''
       text_content:
-        description: '분석할 카카오톡 공지 또는 사이버캠퍼스 텍스트 (kakao_text 모드 시)'
+        description: '분석할 카카오톡 공지 텍스트 (kakao_text 모드 시)'
         required: false
         default: ''
 
@@ -66,7 +64,7 @@ jobs:
           DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: scripts/ci/data_repo.sh setup
 
-      - name: Run KakaoTalk & CyberCampus Task Sync
+      - name: Run KakaoTalk Task Sync
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
@@ -77,11 +75,6 @@ jobs:
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           KAKAO_ALLOWED_ROOMS: ${{ secrets.KAKAO_ALLOWED_ROOMS }}
-          LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
-          LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
-          LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
-          LMS_SESSION_COOKIE: ${{ secrets.LMS_SESSION_COOKIE }}
-          LMS_ICAL_URL: ${{ secrets.LMS_ICAL_URL }}
         run: >-
           scripts/ci/data_repo.sh run sync_sources --
           python scripts/ci/event_env.py SYNC_EVENT=1

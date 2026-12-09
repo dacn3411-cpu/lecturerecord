@@ -551,6 +551,9 @@ def download_video_file(session: requests.Session, item: Dict[str, str], out_dir
 
 
 def main() -> None:
+    print("[INFO] 사이버캠퍼스 영상 다운로드 연동이 비활성화되어 있어 실행을 중단합니다.")
+    return
+
     base_url = (os.environ.get("LMS_BASE_URL", "").strip() or DEFAULT_LMS_BASE_URL).rstrip("/")
     user_id = os.environ.get("LMS_USER_ID", "").strip()
     user_pw = os.environ.get("LMS_USER_PW", "").strip()

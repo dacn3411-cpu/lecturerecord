@@ -1003,11 +1003,11 @@ def _detect_login_form_and_captcha(login_html: str, base_url: str) -> Tuple[Opti
 
 def sync_cybercampus_auto() -> List[Dict[str, Any]]:
     """
-    고신대학교 사이버캠퍼스(lms.kosin.ac.kr)에서 과제/강의/공지를 자동 수집합니다.
-    우선순위:
-      1) LMS_ICAL_URL (iCal 구독 링크가 있으면 로그인 없이 가장 안정적으로 수집)
-      2) LMS_SESSION_COOKIE 또는 LMS_USER_ID + LMS_USER_PW (로그인 세션으로 대시보드/예정 활동 수집)
+    사이버캠퍼스 자동 연동은 중단되었습니다.
     """
+    print("[INFO] 사이버캠퍼스 자동 연동이 비활성화되어 있어 건너뜁니다.")
+    return []
+
     base_url = (os.environ.get("LMS_BASE_URL", "").strip() or DEFAULT_LMS_BASE_URL).rstrip("/")
     ical_url = os.environ.get("LMS_ICAL_URL", "").strip()
     session_cookie = os.environ.get("LMS_SESSION_COOKIE", "").strip()
@@ -2319,11 +2319,7 @@ def main() -> None:
         sync_meta["last_kakao_sync"] = now_kst.isoformat()
 
     elif event_type == "cybercampus_sync":
-        if payload:
-            candidate_tasks.extend(parse_cybercampus_structured_payload(payload, ref_dt=now_kst))
-        else:
-            candidate_tasks.extend(sync_cybercampus_auto())
-        sync_meta["last_cybercampus_sync"] = now_kst.isoformat()
+        print("[INFO] 사이버캠퍼스 연동이 비활성화되어 있어 cybercampus_sync 이벤트를 건너뜁니다.")
 
     elif event_type == "manual_task":
         # 웹 태스크보드에서 직접 추가한 할 일 또는 상태 일괄 업데이트
@@ -2357,8 +2353,7 @@ def main() -> None:
         status_changed += deleted or (1 if ids else 0)
 
     elif event_type == "cybercampus":
-        candidate_tasks.extend(sync_cybercampus_auto())
-        sync_meta["last_cybercampus_sync"] = now_kst.isoformat()
+        print("[INFO] 사이버캠퍼스 연동이 비활성화되어 있어 cybercampus 모드를 건너뜁니다.")
 
     elif event_type == "kakao_drive":
         for fname, content in pull_kakao_files_from_google_drive(state):
@@ -2366,9 +2361,7 @@ def main() -> None:
         sync_meta["last_kakao_sync"] = now_kst.isoformat()
 
     else:
-        # 스케줄(30분 주기) 또는 수동 all 실행: 사이버캠퍼스 자동 수집 + Drive kakao/ 폴더 스캔
-        candidate_tasks.extend(sync_cybercampus_auto())
-        sync_meta["last_cybercampus_sync"] = now_kst.isoformat()
+        # 스케줄(30분 주기) 또는 수동 all 실행: Drive kakao/ 폴더 스캔 (사이버캠퍼스 연동은 비활성화)
         for fname, content in pull_kakao_files_from_google_drive(state):
             candidate_tasks.extend(process_kakao_payload({"room": Path(fname).stem, "text": content}, state))
             sync_meta["last_kakao_sync"] = now_kst.isoformat()

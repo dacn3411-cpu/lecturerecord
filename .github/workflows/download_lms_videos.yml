@@ -18,6 +18,7 @@ on:
 
 jobs:
   download_videos:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -35,9 +36,6 @@ jobs:
 
       - name: Download Lecture Videos from CyberCampus
         env:
-          LMS_BASE_URL: ${{ secrets.LMS_BASE_URL }}
-          LMS_USER_ID: ${{ secrets.LMS_USER_ID }}
-          LMS_USER_PW: ${{ secrets.LMS_USER_PW }}
           TARGET_COURSE_NAME: ${{ github.event.inputs.course_name }}
           START_WEEK: ${{ github.event.inputs.start_week }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
