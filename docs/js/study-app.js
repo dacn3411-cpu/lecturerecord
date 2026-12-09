@@ -105,6 +105,10 @@ async function bootstrap() {
       pdfPane.goToPage(pageNum);
       switchMobilePane('pdf');
     },
+    onPlaySegment: (timestamp) => {
+      const driveId = activeLecture ? audioDriveIdForLecture(activeLecture, recordingNames) : '';
+      if (!pdfPane.playAt(timestamp, driveId)) showToast('이 강의 녹음을 찾지 못했어요.');
+    },
     onTranscriptLoaded: (segments) => {
       currentSegments = Array.isArray(segments) ? segments : [];
       recomputeMatches();
