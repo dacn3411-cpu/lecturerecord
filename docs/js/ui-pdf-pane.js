@@ -605,6 +605,13 @@ export function createPdfPaneController({
   function focusPoint(idx) {
     const card = profList?.querySelector(`[data-point="${idx}"]`) || (inBook() ? profList?.children[Number(idx)] : null);
     if (!card) return;
+    // 교수님 설명은 오른쪽 「노트/시험」 탭에 있습니다. 형광펜을 누르면 그 탭(휴대폰은 학습 칸)으로 보여 줍니다.
+    const notesPanel = document.getElementById('panel-notes');
+    if (notesPanel?.hidden) document.getElementById('subtab-notes-btn')?.click();
+    const studyPaneEl = document.getElementById('study-pane');
+    if (studyPaneEl && getComputedStyle(studyPaneEl).display === 'none') {
+      document.querySelector('[data-pane="study"]')?.click();
+    }
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     card.classList.remove('is-flash');
     void card.offsetWidth;
