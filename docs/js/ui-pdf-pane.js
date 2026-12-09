@@ -565,7 +565,7 @@ export function createPdfPaneController({
   function playAt(ts, audioDriveId = '') {
     const sec = timestampToSeconds(ts);
     const url = audioDriveId ? audioUrlFor({ audio_drive_id: audioDriveId }) : audioUrlFor(pdfNotes);
-    if (sec == null || !url || !audioEl) return;
+    if (sec == null || !url || !audioEl) return false;
     const start = Math.max(0, sec - 2);
     audioBar.hidden = false;
     audioLabel.textContent = `${ts}부터`;
@@ -576,7 +576,7 @@ export function createPdfPaneController({
       audioEl.src = url;
       audioEl.addEventListener('loadedmetadata', () => { audioEl.currentTime = start; }, { once: true });
       audioEl.play().catch(() => {});
-      return;
+      return true;
     }
     if (audioEl.readyState >= 1) {
       audioEl.currentTime = start;
@@ -584,6 +584,7 @@ export function createPdfPaneController({
       audioEl.addEventListener('loadedmetadata', () => { audioEl.currentTime = start; }, { once: true });
     }
     audioEl.play().catch(() => {});
+    return true;
   }
 
   /** 강의 녹음을 처음부터(이미 듣던 중이면 그 자리부터) 재생합니다. 재생할 수 없으면 false. */
@@ -1046,5 +1047,6 @@ export function createPdfPaneController({
     setLecture,
     openFromDrive,
     playLectureAudio,
+    playAt,
   };
 }

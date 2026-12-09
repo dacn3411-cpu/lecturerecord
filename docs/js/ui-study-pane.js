@@ -74,7 +74,7 @@ export function highlightTextSafely(text, terms) {
  * @param {(segments: Array<object>) => void} [deps.onTranscriptLoaded] - Notifies coordinator of parsed segments.
  * @returns {object} Study pane controller API.
  */
-export function createStudyPaneController({ store, getCurrentPage, onJumpToPage, onTranscriptLoaded }) {
+export function createStudyPaneController({ store, getCurrentPage, onJumpToPage, onTranscriptLoaded, onPlaySegment }) {
   const tabBtns = Array.from(document.querySelectorAll('.subtab-btn[data-tab]'));
   const panels = {
     transcript: document.getElementById('panel-transcript'),
@@ -160,7 +160,7 @@ export function createStudyPaneController({ store, getCurrentPage, onJumpToPage,
         return `
           <article class="transcript-segment${isCurrent}" data-segment-id="${escapeHtml(seg.id)}" data-timestamp="${escapeHtml(seg.timestamp)}">
             <div class="segment-header">
-              <span class="segment-timestamp">[${escapeHtml(seg.timestamp)}]</span>
+              <span class="segment-timestamp" title="눌러서 이 부분부터 녹음 듣기">▶ ${escapeHtml(seg.timestamp)}</span>
               <div class="segment-badges">
                 ${badgesHtml}
                 <button type="button" class="btn btn-secondary btn-sm" data-bookmark-ts="${escapeHtml(seg.timestamp)}">🔖</button>
@@ -354,9 +354,13 @@ export function createStudyPaneController({ store, getCurrentPage, onJumpToPage,
       }
       const segEl = e.target.closest('[data-segment-id]');
       if (segEl) {
+        // 글자를 드래그해 고르는 중이면 재생하지 않습니다
+        if (String(window.getSelection?.() || '').trim()) return;
         activeSegmentId = segEl.getAttribute('data-segment-id') || '';
         activeTimestamp = segEl.getAttribute('data-timestamp') || '';
         renderTranscript();
+        // 전사본 문단을 누르면 그 시각부터 강의 녹음을 재생합니다
+        if (activeTimestamp) onPlaySegment?.(activeTimestamp);
       }
     });
 
