@@ -61,7 +61,7 @@
     <!-- PRIMARY NAVIGATION -->
     <nav class="nav-primary" role="tablist">
       <button id="primary-lectures-btn" class="primary-tab-btn active" role="tab" onclick="switchPrimary('lectures')">
-        <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>대학강의
+        <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>lemo opuscar
       </button>
       <button id="primary-tasks-btn" class="primary-tab-btn" role="tab" onclick="switchPrimary('tasks')">
         <svg class="ic" aria-hidden="true"><use href="#i-circle-check-big"/></svg>태스크보드
@@ -73,134 +73,18 @@
     </nav>
 
     <!-- ======================================================================
-         SECTION 1: 대학강의 (UNIVERSITY LECTURES)
+         SECTION 1: lemo opuscar (예시 영상)
          ====================================================================== -->
     <div id="section-lectures" class="primary-section active">
-      <nav class="nav-sub" role="tablist">
-        <button id="subtab-lectures-browse-btn" class="tab-btn active" role="tab" onclick="switchSub('lectures','browse')">
-          <svg class="ic" aria-hidden="true"><use href="#i-headphones"/></svg>강의 보기
-        </button>
-      </nav>
-
-      <!-- SUB 1-1: LECTURE BROWSER (course -> date -> detail) -->
-      <section id="subpanel-lectures-browse" class="sub-panel active">
-        <section class="lec-hero" id="lec-hero" aria-label="강의 녹음 요약">
-          <canvas class="lec-canvas" id="lec-canvas" aria-hidden="true"></canvas>
-          <div class="lec-veil" aria-hidden="true"></div>
-          <div class="lec-copy">
-            <div class="lec-kicker">분석된 강의</div>
-            <div class="lec-count"><span id="lec-hero-count">0</span><small>개</small></div>
-            <div class="lec-latest" id="lec-hero-latest">불러오는 중</div>
-          </div>
-        </section>
-        <div class="surface-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">강좌별 강의 보기</h2>
-              <p class="card-subtitle">강좌를 선택하고 날짜를 고르면 해당 강의의 개요가 나옵니다. 필요하면 전사본을 읽거나 녹음을 들어보세요.</p>
-            </div>
-          </div>
-
-          <div class="lecture-breadcrumb" id="lecture-breadcrumb">
-            <span class="crumb active" id="crumb-course">1. 강좌 선택</span>
-            <span class="crumb-arrow">›</span>
-            <span class="crumb" id="crumb-date">2. 날짜 선택</span>
-            <span class="crumb-arrow">›</span>
-            <span class="crumb" id="crumb-detail">3. 강의 보기</span>
-          </div>
-
-          <!-- 날짜·강의 화면에서 바로 다른 강좌로 -->
-          <div id="lecture-course-switch" class="course-chips" role="group" aria-label="강좌 바꾸기" style="display: none; margin-bottom: 14px;"></div>
-
-          <!-- Step 1: Course Grid -->
-          <div id="lecture-course-step" class="lecture-step">
-            <div id="lecture-course-grid" class="lecture-course-grid"></div>
-          </div>
-
-          <!-- Step 2: Date List -->
-          <div id="lecture-date-step" class="lecture-step" style="display: none;">
-            <button type="button" class="btn btn-secondary back-btn" onclick="showLectureCourseStep()">← 강좌 다시 선택</button>
-            <h3 id="lecture-date-course-title" class="lecture-step-title"></h3>
-            <div id="lecture-date-list" class="lecture-date-list"></div>
-          </div>
-
-          <!-- Step 3: Lecture Detail (개요 / 전사본 / 녹음듣기) -->
-          <div id="lecture-detail-step" class="lecture-step" style="display: none;">
-            <button type="button" class="btn btn-secondary back-btn" onclick="showLectureDateStep()">← 날짜 다시 선택</button>
-            <div id="lecture-detail-header"></div>
-            <div class="lecture-view-toggle view-toggle" role="group" aria-label="강의 보기 방식 전환">
-              <button type="button" id="lecture-view-btn-overview" class="view-toggle-btn active" onclick="setLectureDetailView('overview')">강의 내용</button>
-              <button type="button" id="lecture-view-btn-articles" class="view-toggle-btn" onclick="setLectureDetailView('articles')">심화 아티클</button>
-              <button type="button" id="lecture-view-btn-transcript" class="view-toggle-btn" onclick="setLectureDetailView('transcript')">전사본</button>
-              <button type="button" id="lecture-view-btn-audio" class="view-toggle-btn" onclick="setLectureDetailView('audio')">녹음</button>
-            </div>
-            <div id="lecture-detail-content" class="lecture-detail-content"></div>
+      <section class="surface-card" aria-label="lemo opuscar 예시 영상">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">lemo opuscar</h2>
+            <p class="card-subtitle">스타일별 예시 영상입니다. 마우스를 올리면 재생됩니다.</p>
           </div>
         </div>
+        <iframe src="lemo-opuscar/index.html" title="lemo opuscar 예시 영상" loading="lazy" style="width:100%;height:80vh;border:0;border-radius:12px;"></iframe>
       </section>
-
-      <!-- SUB 1-2: UPLOAD & LIVE RECORD -->
-      <section id="subpanel-lectures-upload" class="sub-panel">
-        <div class="surface-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">강좌 선택 및 녹음 업로드</h2>
-              <p class="card-subtitle">핸드폰 기존 녹음 파일들을 과목별로 묶어 올리거나, 지금 바로 강의를 녹음해 즉시 업로드하세요.</p>
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="course-input">강좌명 (폴더 자동 분류)</label>
-              <input id="course-input" type="text" class="input-field" placeholder="예: 삼킴재활, 일상생활활동 (비워두면 AI가 자동 추론)" />
-              <div id="course-chips-container" class="course-chips"></div>
-            </div>
-            <div class="form-group">
-              <label for="date-input">녹음/강의 일자</label>
-              <input id="date-input" type="date" class="input-field" />
-            </div>
-          </div>
-
-          <div class="form-group" style="margin-bottom: 18px;">
-            <label for="new-course-add">자주 듣는 강좌 빠른 추가</label>
-            <div style="display: flex; gap: 8px;">
-              <input id="new-course-add" type="text" class="input-field" placeholder="새 강좌명 입력 후 추가 버튼 클릭" />
-              <button id="add-course-btn" type="button" class="btn btn-secondary" onclick="addSavedCourse()">+ 강좌 등록</button>
-            </div>
-          </div>
-
-          <div class="upload-split">
-            <div id="file-dropzone" class="dropzone" onclick="document.getElementById('file-input').click()">
-              <div class="dropzone-icon"></div>
-              <div class="dropzone-title">갤럭시 기존 녹음 파일 선택 (다중 선택 가능)</div>
-              <div class="dropzone-hint">삼성 음성 녹음(.m4a), .mp3, .wav, .aac, .ogg 등 여러 파일을 한 번에 선택하세요</div>
-              <input id="file-input" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.flac,.3gp,.amr,.webm,.mp4" multiple style="display: none;" onchange="handleFileSelect(event)" />
-            </div>
-
-            <div class="recorder-box">
-              <div class="record-timer" id="record-timer">00:00:00</div>
-              <div class="record-status" id="record-status">강의실에서 바로 녹음 후 종료 즉시 업로드</div>
-              <div style="display: flex; gap: 10px; width: 100%; justify-content: center;">
-                <button id="btn-start-record" type="button" class="btn btn-primary" onclick="toggleRecording()">
-                  실시간 녹음 시작
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div id="upload-queue-section" style="display: none; margin-top: 22px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-              <h3 style="font-size: 0.96rem; font-weight: 700;">업로드 대기열 (<span id="queue-count">0</span>개 파일)</h3>
-              <div style="display: flex; gap: 8px;">
-                <button id="btn-clear-queue" type="button" class="btn btn-secondary" onclick="clearQueue()">목록 비우기</button>
-                <button id="btn-start-upload" type="button" class="btn btn-primary" onclick="uploadAllQueued()">GitHub 즉시 업로드 & AI 분석 시작</button>
-              </div>
-            </div>
-            <div id="queue-list" class="queue-list"></div>
-          </div>
-        </div>
-      </section>
-
     </div>
 
     <!-- ======================================================================
