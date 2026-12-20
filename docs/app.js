@@ -342,7 +342,6 @@ async function loadLectureData() {
 
   hideSplash();
   retryPendingLectureDeletes();
-  renderPdfHub();
   renderSyncMeta();
   renderTaskBoard();
   renderLectureBrowser();
@@ -1626,182 +1625,8 @@ function resetLectureBrowser() {
 function selectLectureCourse(course) {
   lectureBrowserState.course = course;
   lectureBrowserState.lectureIds = [];
-  renderExamAudio(course);
-  renderCoursePdfs(course);
   renderLectureDateList(course);
   showLectureDateStep();
-}
-
-/* ---------------- 강좌별 강의 보기: 시험 대비 음성 ---------------- */
-const EXAM_AUDIO_PROXY = 'https://lr-drive.dacn3411.workers.dev';
-let pdfIndexPromise = null;
-
-/** data/pdfs.json 을 한 번만 받아 { files, audio } 로 돌려줍니다. */
-function loadPdfIndexOnce() {
-  if (!pdfIndexPromise) {
-    pdfIndexPromise = fetch(`data/pdfs.json?t=${Date.now()}`)
-      .then((resp) => (resp.ok ? resp.json() : {}))
-      .then((d) => ({ files: d.files || [], audio: d.audio || [] }))
-      .catch(() => {
-        pdfIndexPromise = null;
-        return { files: [], audio: [] };
-      });
-  }
-  return pdfIndexPromise;
-}
-
-async function loadExamAudioList() {
-  return (await loadPdfIndexOnce()).audio;
-}
-
-/* ---------------- 강좌별 강의 보기: 강의자료 PDF ---------------- */
-async function renderCoursePdfs(course) {
-  const box = document.getElementById('course-pdf-box');
-  const viewer = document.getElementById('course-pdf-viewer');
-  if (!box) return;
-  box.hidden = true;
-  box.innerHTML = '';
-  if (viewer && window.LRCoursePdf) window.LRCoursePdf.close();
-  const files = (await loadPdfIndexOnce()).files.filter((f) => sameCourseName(f.course, course));
-  if (lectureBrowserState.course !== course || !files.length) return;
-  const slides = files.filter((f) => f.kind !== 'book');
-  const books = files.filter((f) => f.kind === 'book');
-  const item = (f) => {
-    const name = f.name.replace(/\.pdf$/i, '');
-    return `<div class="course-pdf-row" data-pdf-id="${escapeHtml(f.id)}">
-      <button type="button" class="course-pdf-item" data-open="main">
-        <span class="course-pdf-icon" aria-hidden="true">${f.kind === 'book' ? '📕' : '📄'}</span>
-        <span class="course-pdf-name">${escapeHtml(name)}</span>
-        ${f.kind === 'book' ? '<span class="course-pdf-tag">교재</span>' : ''}
-      </button>
-      <button type="button" class="course-pdf-side" data-open="side" title="다른 칸에 나란히 열기" aria-label="${escapeHtml(name)} 옆 칸에 열기">옆에</button>
-    </div>`;
-  };
-  box.innerHTML = `
-    <div class="course-pdf-head">
-      <h4 class="exam-audio-title">📄 강의자료 PDF</h4>
-      <span class="exam-audio-sub">${files.length}개 · 누르면 아래에서 열려요. 「옆에」로 두 개를 나란히 볼 수 있어요</span>
-    </div>
-    <div class="course-pdf-list">${slides.map(item).join('')}${books.map(item).join('')}</div>`;
-  box.hidden = false;
-  const list = box.querySelector('.course-pdf-list');
-  window.onCoursePdfChange = (ids) => {
-    list.querySelectorAll('.course-pdf-row').forEach((row) => row.classList.toggle('active', ids.includes(row.dataset.pdfId)));
-  };
-  list.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-open]');
-    const row = e.target.closest('.course-pdf-row');
-    if (!btn || !row || !viewer) return;
-    const file = files.find((f) => f.id === row.dataset.pdfId);
-    if (!file) return;
-    const home = file.kind === 'book' ? 1 : 0;
-    const slot = btn.dataset.open === 'side' ? 1 - home : home;
-    if (window.LRCoursePdf) {
-      window.LRCoursePdf.open(file, viewer, slot);
-    } else {
-      viewer.hidden = false;
-      viewer.textContent = 'PDF 보기를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.';
-    }
-  });
-}
-
-function sameCourseName(a, b) {
-  const flat = (v) => String(v || '').replace(/\s+/g, '');
-  return flat(a) === flat(b);
-}
-
-function examAudioUrl(id) {
-  const url = `${EXAM_AUDIO_PROXY}/file/${encodeURIComponent(id)}`;
-  return window.LRGateway ? window.LRGateway.withToken(url, window.LRGateway.token()) : url;
-}
-
-function examAudioPosKey(course) {
-  return `lr.examAudio.${String(course).replace(/\s+/g, '')}`;
-}
-
-function readExamAudioPos(course) {
-  try {
-    const v = JSON.parse(localStorage.getItem(examAudioPosKey(course)) || 'null');
-    return v && Number.isInteger(v.part) ? v : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function saveExamAudioPos(course, part, time) {
-  try {
-    localStorage.setItem(examAudioPosKey(course), JSON.stringify({ part, time: Math.floor(time || 0) }));
-  } catch (e) {
-    /* 저장 못 해도 재생은 계속 */
-  }
-}
-
-async function renderExamAudio(course) {
-  const box = document.getElementById('exam-audio-box');
-  if (!box) return;
-  box.hidden = true;
-  box.innerHTML = '';
-  const parts = (await loadExamAudioList())
-    .filter((a) => sameCourseName(a.course, course))
-    .sort((a, b) => (a.part || 0) - (b.part || 0));
-  if (lectureBrowserState.course !== course || !parts.length) return;
-
-  const saved = readExamAudioPos(course);
-  const startIdx = saved ? Math.max(0, parts.findIndex((p) => p.part === saved.part)) : 0;
-  const hours = Math.floor((parts.length * 30) / 60);
-  const mins = (parts.length * 30) % 60;
-  box.innerHTML = `
-    <div class="exam-audio-head">
-      <div>
-        <h4 class="exam-audio-title">🎧 시험 대비 음성</h4>
-        <p class="exam-audio-sub">강의자료 PDF를 보면서 듣는 과목 정리 · ${parts.length}부 (약 ${hours ? `${hours}시간 ` : ''}${mins ? `${mins}분` : ''})</p>
-      </div>
-      <span class="exam-audio-now" id="exam-audio-now"></span>
-    </div>
-    <audio controls preload="none" id="exam-audio-player" style="width: 100%;"></audio>
-    <div class="exam-audio-parts" role="group" aria-label="몇 부부터 들을지 고르기">
-      ${parts.map((p, i) => `<button type="button" class="exam-audio-part" data-idx="${i}">${p.part}부</button>`).join('')}
-    </div>
-    ${saved && (saved.part > 1 || saved.time > 0) ? `<p class="exam-audio-hint">지난번에 ${saved.part}부 ${Math.floor(saved.time / 60)}분까지 들었어요. ▶ 누르면 거기서 이어져요.</p>` : ''}
-  `;
-  box.hidden = false;
-
-  const player = box.querySelector('#exam-audio-player');
-  const nowEl = box.querySelector('#exam-audio-now');
-  let current = -1;
-  let lastSave = 0;
-
-  const load = (idx, resumeAt = 0, autoplay = false) => {
-    current = idx;
-    player.src = examAudioUrl(parts[idx].id);
-    box.querySelectorAll('.exam-audio-part').forEach((b, i) => b.classList.toggle('active', i === idx));
-    nowEl.textContent = `${parts[idx].part}부 / ${parts.length}부`;
-    if (resumeAt > 0) {
-      player.addEventListener('loadedmetadata', () => { player.currentTime = resumeAt; }, { once: true });
-    }
-    if (autoplay) player.play().catch(() => {});
-  };
-
-  load(startIdx, saved && parts[startIdx]?.part === saved.part ? saved.time : 0);
-
-  box.querySelector('.exam-audio-parts').addEventListener('click', (e) => {
-    const btn = e.target.closest('.exam-audio-part[data-idx]');
-    if (btn) load(Number(btn.dataset.idx), 0, true);
-  });
-  player.addEventListener('timeupdate', () => {
-    if (Date.now() - lastSave < 5000) return;
-    lastSave = Date.now();
-    saveExamAudioPos(course, parts[current].part, player.currentTime);
-  });
-  player.addEventListener('ended', () => {
-    if (current + 1 < parts.length) {
-      saveExamAudioPos(course, parts[current + 1].part, 0);
-      load(current + 1, 0, true);
-    } else {
-      saveExamAudioPos(course, parts[0].part, 0);
-      nowEl.textContent = '끝까지 다 들었어요';
-    }
-  });
 }
 
 function renderLectureDateList(course) {
@@ -2084,7 +1909,6 @@ function renderLectureOverviewHtml(lec, showTitle) {
     }
     ${renderNextArticlesButton(lec)}
     <div class="lecture-detail-links">
-      <a href="study.html?lecture=${encodeURIComponent(lec.id || '')}" class="btn btn-secondary">PDF와 함께 공부</a>
       <button type="button" class="btn btn-danger lecture-delete-btn" data-delete-lecture="${escapeHtml(lec.id || '')}">이 강의 삭제</button>
       ${lec.notion_url ? `<a href="${escapeHtml(lec.notion_url)}" target="_blank" rel="noopener" class="btn btn-secondary">노션에서 열기</a>` : ''}
       <a href="${GITHUB_BLOB_BASE}${encodeURI(lec.note_path || '')}" target="_blank" rel="noopener" class="btn btn-secondary">마크다운 원본</a>
@@ -2162,34 +1986,6 @@ async function loadLectureFullNotes(lec, container) {
     detail.replaceWith(wrap);
     wrap.appendChild(detail);
   }
-}
-
-/* ---------------- PDF 대조 학습 탭: Drive 강의자료 현황 ---------------- */
-async function renderPdfHub() {
-  const status = document.getElementById('pdf-hub-status');
-  const coursesEl = document.getElementById('pdf-hub-courses');
-  if (!status || !coursesEl) return;
-  let files = [];
-  try {
-    const resp = await fetch(`data/pdfs.json?t=${Date.now()}`);
-    if (resp.ok) files = (await resp.json()).files || [];
-  } catch (e) {
-    /* 목록이 아직 없으면 안내만 표시 */
-  }
-  if (!files.length) {
-    status.textContent = '강의자료 PDF가 아직 없어요. 기기에 있는 PDF는 워크스페이스에서 바로 열 수 있어요.';
-    coursesEl.innerHTML = '';
-    return;
-  }
-  const byCourse = {};
-  files.forEach((f) => {
-    byCourse[f.course || '미분류'] = (byCourse[f.course || '미분류'] || 0) + 1;
-  });
-  status.textContent = `강의자료 ${files.length}개`;
-  coursesEl.innerHTML = Object.entries(byCourse)
-    .sort((a, b) => b[1] - a[1])
-    .map(([course, n]) => `<span class="pdf-hub-chip">${escapeHtml(course)} <b>${n}</b></span>`)
-    .join('');
 }
 
 function renderNextArticlesButton(lec) {

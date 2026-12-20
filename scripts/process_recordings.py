@@ -1832,23 +1832,6 @@ def main() -> None:
     ensure_notion_course_folders()
     cleanup_and_rename_existing_notion_pages()
     pull_from_google_drive(state)
-    try:
-        from pdf_index import DEFAULT_PDF_FOLDER_ID, update_pdf_index
-
-        def _folder_id(raw: str) -> str:
-            m_folder = re.search(r"folders/([a-zA-Z0-9_-]+)", raw)
-            return m_folder.group(1) if m_folder else raw
-
-        drive_folder = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "").strip() or DEFAULT_GOOGLE_DRIVE_FOLDER_ID
-        pdf_folder = os.environ.get("GOOGLE_DRIVE_PDF_FOLDER_ID", "").strip() or DEFAULT_PDF_FOLDER_ID
-        update_pdf_index(
-            [_folder_id(f) for f in (drive_folder, pdf_folder) if f],
-            DATA_DIR / "pdfs.json",
-            sa_json=os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip(),
-            normalize_course=normalize_course_name,
-        )
-    except Exception as e:
-        print(f"[WARN] Drive 강의자료 PDF 목록 갱신 건너뜀 (기존 목록 유지): {e}")
     files = find_unprocessed_files(state, target_file)
     if not files:
         print("[INFO] No new unprocessed audio files found in recordings/.")

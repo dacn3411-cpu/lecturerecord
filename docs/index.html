@@ -80,9 +80,6 @@
         <button id="subtab-lectures-browse-btn" class="tab-btn active" role="tab" onclick="switchSub('lectures','browse')">
           <svg class="ic" aria-hidden="true"><use href="#i-headphones"/></svg>강의 보기
         </button>
-        <button id="subtab-lectures-pdf-btn" class="tab-btn" role="tab" onclick="switchSub('lectures','pdf')">
-          <svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>PDF 대조
-        </button>
       </nav>
 
       <!-- SUB 1-1: LECTURE BROWSER (course -> date -> detail) -->
@@ -124,11 +121,6 @@
           <div id="lecture-date-step" class="lecture-step" style="display: none;">
             <button type="button" class="btn btn-secondary back-btn" onclick="showLectureCourseStep()">← 강좌 다시 선택</button>
             <h3 id="lecture-date-course-title" class="lecture-step-title"></h3>
-            <!-- 과목별 시험 대비 음성 (Drive '시험 대비 음성' 폴더, data/pdfs.json 의 audio) -->
-            <div id="exam-audio-box" class="exam-audio-box" hidden></div>
-            <!-- 과목 강의자료 PDF (data/pdfs.json 의 files). 누르면 아래 뷰어에서 바로 봄 -->
-            <div id="course-pdf-box" class="course-pdf-box" hidden></div>
-            <div id="course-pdf-viewer" class="course-pdf-viewer" hidden></div>
             <div id="lecture-date-list" class="lecture-date-list"></div>
           </div>
 
@@ -209,30 +201,6 @@
         </div>
       </section>
 
-      <!-- SUB 1-3: PDF 대조 학습 (학습 워크스페이스 study.html 입구) -->
-      <section id="subpanel-lectures-pdf" class="sub-panel">
-        <div class="surface-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>PDF 대조 학습</h2>
-              <p class="card-subtitle">강의자료 PDF와 전사본을 나란히 놓고, 슬라이드마다 교수님이 설명한 부분으로 바로 이동해요.</p>
-            </div>
-          </div>
-          <div class="pdf-hub">
-            <a class="btn btn-primary pdf-hub-open" href="study.html">학습 워크스페이스 열기</a>
-            <div id="pdf-hub-status" class="pdf-hub-status">강의자료를 확인하는 중…</div>
-            <div id="pdf-hub-courses" class="pdf-hub-courses"></div>
-            <details class="pdf-hub-help">
-              <summary>강의자료 PDF 올리는 방법</summary>
-              <ol>
-                <li>녹음을 올리는 Google Drive 공유 폴더 안에 <code>pdf</code> 폴더를 만들고, 그 안에 과목 이름으로 폴더를 만들어요. 예: <code>pdf/삼킴재활/</code></li>
-                <li>강의자료 PDF를 과목 폴더에 넣어요. 파일 이름에 <code>12주차</code>나 <code>2026-12-01</code>처럼 주차나 날짜가 있으면 해당 강의와 자동으로 짝지어져요.</li>
-                <li>15분 안에 목록에 나타나요. PDF 파일은 GitHub에 올라가지 않고, 로그인한 사람만 볼 수 있어요.</li>
-              </ol>
-            </details>
-          </div>
-        </div>
-      </section>
     </div>
 
     <!-- ======================================================================
@@ -739,6 +707,5 @@
 
   <script src="js/lecture-title.js?v=20261204"></script>
   <script src="app.js?v=20261208b"></script>
-  <script type="module" src="js/course-pdf-viewer.js?v=20261208b"></script>
 </body>
 </html>

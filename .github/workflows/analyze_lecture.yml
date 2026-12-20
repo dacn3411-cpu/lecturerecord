@@ -75,20 +75,6 @@ jobs:
           TARGET_TRANSCRIPT_DATE=inputs.target_transcript_date FORCE_TASK_CLEANUP=inputs.force_task_cleanup
           -- python scripts/process_recordings.py
 
-      - name: Match Lecture PDFs with Transcripts (교수님 설명 표시)
-        continue-on-error: true
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PDF_STUDY_MAX: '2'
-        run: scripts/ci/data_repo.sh run pdf_study -- python scripts/pdf_study.py
-
-      - name: Link Textbook Pages with Lectures
-        continue-on-error: true
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          BOOK_STUDY_MAX: '4'
-        run: scripts/ci/data_repo.sh run book_study -- python scripts/book_study.py
-
       - name: Save to Private Data Repository
         if: always()
         run: scripts/ci/data_repo.sh commit "🤖 Auto-analyze lecture recordings & update calendar/notes [skip ci]"

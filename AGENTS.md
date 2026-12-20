@@ -46,11 +46,6 @@
 | `scripts/process_recordings.py` | 메인 파이프라인(약 2,000줄). Drive·Gemini·Notion·캘린더·상태 저장 전부 | 사람·에이전트 |
 | `scripts/taskboard_sync.py` | 만료 할 일 자동 삭제(웹/캘린더/노션 TASKBOARD/강의 페이지 to_do) & 하루치 전사본 완료 자동 처리 | 사람·에이전트 |
 | `scripts/sync_sources.py` | 카카오톡 단톡방·고신대 사이버캠퍼스 통합 태스크 동기화 엔진 | 사람·에이전트 |
-| `scripts/generate_transcripts.py` | Google Drive 녹음 일괄 전체 전사 배치 스크립트 | 사람·에이전트 |
-| `scripts/pdf_index.py` | Drive 강의자료(PDF·zip) 목록을 `docs/data/pdfs.json`에 갱신. PDF 원본은 커밋하지 않음 | 사람·에이전트 |
-| `scripts/pdf_study.py` | 강의자료 PDF와 전사본을 Gemini로 대조해 쪽별 '교수님 설명·녹음 시각·부가설명'을 `docs/data/pdfnotes/<id>.json`에 저장 | 사람·에이전트 |
-| `scripts/book_study.py` | 교재(책) PDF와 강의 연결. 녹음에서 말한 책 쪽수·슬라이드에 적힌 쪽수·책 본문을 대조해 `docs/data/booknotes/<id>.json`에 저장. 책 본문은 커밋하지 않음 | 사람·에이전트 |
-| `scripts/query_audio.py` | 특정 Drive 녹음에 대해 질문하고 답을 받는 수동 기능 | 사람·에이전트 |
 | `worker/drive-proxy.js` | Cloudflare Worker 관문. 공용 비밀번호 로그인(`POST /login`) → 30일 토큰, 비공개 저장소 읽기(`/repo/<경로>`, 데이터 폴더만), 캘린더 비밀 주소(`/calendar/<토큰>.ics`), Drive 파일 중계(`/file/<id>`, 앱 목록에 있는 id만). 비밀값 `SITE_PASSWORD`·`GITHUB_TOKEN` 은 Cloudflare 에만. `worker/` 변경이 main에 올라가면 자동 배포(`worker/README.md`) | 사람·에이전트 |
 | `docs/js/gateway.js` | 사이트 로그인 화면 + 데이터 요청을 관문으로 바꾸는 `fetch` 감싸기. 다른 스크립트보다 먼저 불러야 함 | 사람·에이전트 |
 | `scripts/ci/data_repo.sh` | Actions 에서 비공개 데이터 저장소 연결(setup)·로그 숨긴 실행(run)·커밋(commit) | 사람·에이전트 |
@@ -58,8 +53,6 @@
 | `scripts/setup_notion_databases.py` | Notion DB를 처음 만들 때 한 번 실행하는 스크립트 | 사람 |
 | `.github/workflows/analyze_lecture.yml` | 15분 주기 + 수동 실행(업로더가 업로드 직후 실행 요청). 메인 파이프라인 | 사람 |
 | `.github/workflows/sync_sources.yml` | 30분 주기 + `repository_dispatch` 즉시 실행. 카톡·사이버캠퍼스 태스크 동기화 | 사람 |
-| `.github/workflows/generate_transcripts.yml` | 수동 실행(`workflow_dispatch`)으로 전체 전사본 일괄 생성 | 사람 |
-| `.github/workflows/query_audio.yml` | 수동 실행(`workflow_dispatch`)으로 녹음 질의응답 | 사람 |
 | `.github/workflows/test.yml` | `scripts/`나 `tests/`가 바뀌면 smoke 테스트 실행 | 사람 |
 | `tests/test_smoke.py` | 정규식 컴파일, 날짜 파싱, 한글 파일명, 카톡/사이버캠퍼스 파싱, 태스크 보드·전사본 완료 테스트 | 사람·에이전트 |
 | `notes/<과목>/` | (비공개 저장소) 분석된 강의 노트. 봇이 자동으로 만듦 | **봇** (직접 고치지 않기) |
@@ -97,8 +90,6 @@
 | `OVERRIDE_COURSE_NAME` | 선택 | 과목명 강제 지정 | Gemini가 자동 분류 |
 | `TARGET_TRANSCRIPT_DATE` | 선택 | 특정 날짜(`YYYY-MM-DD`) 하루치 전사본 완료 처리 강제 실행 | 자동 감지 |
 | `FORCE_TASK_CLEANUP` | 선택 | `true` 시 노션 강의 페이지 만료 `to_do` 전체 정리 강제 실행 | 하루 1회 자동 실행 |
-| `DRIVE_TARGETS` | query 전용 | `query_audio.yml` 입력. `drive_id:label` 쉼표 구분 | — |
-| `AUDIO_QUESTION` | query 전용 | `query_audio.yml` 입력. Gemini에게 물을 질문 | — |
 
 환경변수는 로컬에서는 셸에 설정하고, GitHub에서는 **Settings → Secrets and variables → Actions**에 등록합니다.
 
