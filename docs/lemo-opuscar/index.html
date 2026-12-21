@@ -9,9 +9,16 @@ h1{font-size:20px;font-weight:600;margin:0 0 6px} p.sub{margin:0 0 22px;color:#9
 .frame video{width:100%;height:100%;object-fit:cover;display:block}
 figcaption{margin-top:8px;display:flex;flex-direction:column;gap:2px}
 figcaption b{font-size:13px;font-weight:600} .zh{font-size:12px;color:#bbb} small{font-size:12px;color:#8a8a8a;line-height:1.4}
+
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:24px;cursor:zoom-out}
+.lb.open{display:flex}
+.lb video{max-width:min(1280px,96vw);max-height:88vh;width:auto;height:auto;border-radius:8px;background:#000}
+.lb .cap{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#ddd;font-size:14px}
+.lb .x{position:absolute;top:14px;right:18px;color:#fff;font-size:30px;background:none;border:0;cursor:pointer}
+.card{cursor:zoom-in}
 </style></head><body>
 <h1>스타일 미리보기 · Style previews</h1>
-<p class="sub">마우스를 올리면 3초 영상이 재생됩니다. Hover a card to play its 3-second preview.</p>
+<p class="sub">마우스를 올리면 10초 영상이 재생되고, 클릭하면 크게 볼 수 있습니다. Hover to play a 10-second preview, click to enlarge.</p>
 <main class="grid">
 <figure class="card"><div class="frame"><video src="countdown.mp4" muted loop playsinline preload="metadata"></video></div><figcaption><b>Live Countdown Split-screen</b><span class="zh">实时倒计时分屏</span><small>끝나는 시각이 정해진 사건을 실시간 분할 화면으로</small></figcaption></figure>
 <figure class="card"><div class="frame"><video src="city-symphony.mp4" muted loop playsinline preload="metadata"></video></div><figcaption><b>City Symphony</b><span class="zh">城市交响曲</span><small>타임랩스와 음악 박자로 엮은 도시 교향곡</small></figcaption></figure>
@@ -86,10 +93,20 @@ figcaption b{font-size:13px;font-weight:600} .zh{font-size:12px;color:#bbb} smal
 <figure class="card"><div class="frame"><video src="transit-map.mp4" muted loop playsinline preload="metadata"></video></div><figcaption><b>Transit Map</b><span class="zh">地铁线路图</span><small>8방향 노선과 환승 캡슐이 있는 지하철 노선도</small></figcaption></figure>
 <figure class="card"><div class="frame"><video src="pip-simulation.mp4" muted loop playsinline preload="metadata"></video></div><figcaption><b>Blob Simulation</b><span class="zh">小人模拟实验</span><small>작은 군집 캐릭터가 진화와 전염병을 시뮬레이션</small></figcaption></figure>
 </main>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="확대 보기"><button class="x" id="lbx" aria-label="닫기">×</button><video id="lbv" controls playsinline loop></video><div class="cap" id="lbc"></div></div>
 <script>
 document.querySelectorAll('.card').forEach(function(c){
   var v=c.querySelector('video');
   c.addEventListener('mouseenter',function(){v.currentTime=0;v.play().catch(function(){});});
   c.addEventListener('mouseleave',function(){v.pause();v.currentTime=0;});
+  c.addEventListener('click',function(){
+    var lb=document.getElementById('lb'),lv=document.getElementById('lbv');
+    lv.src=v.getAttribute('src'); lv.currentTime=0; lb.classList.add('open');
+    lv.play().catch(function(){});
+    document.getElementById('lbc').textContent=c.querySelector('b').textContent;
+  });
 });
+function closeLb(){var lb=document.getElementById('lb'),lv=document.getElementById('lbv');lv.pause();lv.removeAttribute('src');lv.load();lb.classList.remove('open');}
+document.getElementById('lb').addEventListener('click',function(e){if(e.target.id==='lb'||e.target.id==='lbx')closeLb();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLb();});
 </script></body></html>

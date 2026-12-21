@@ -60,6 +60,13 @@ body {
   padding: 24px 16px;
 }
 
+@media (min-width: 900px) {
+  .app-container {
+    max-width: none;
+    padding: 24px 32px;
+  }
+}
+
 /* Header */
 .app-header {
   display: flex;
